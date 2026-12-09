@@ -6,14 +6,25 @@
   -webkit-font-smoothing: antialiased;
 }
 
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 body {
   font-family: var(--font-family);
   background-color: var(--bg-primary);
   color: var(--text-main);
   min-height: 100vh;
+  min-height: 100dvh;
   overflow-x: hidden;
   position: relative;
   line-height: 1.5;
+}
+
+button, a, .option-item, .palette-btn, .role-tab-btn, .access-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Ambient Background Light Orbs */
@@ -193,6 +204,7 @@ body.dark-theme .role-tab-btn.active {
   margin: 0 auto;
   padding: 1.5rem 1rem 3rem;
   min-height: calc(100vh - 72px);
+  min-height: calc(100dvh - 72px);
 }
 
 .view-section {
@@ -326,5 +338,204 @@ body.dark-theme .access-btn:hover {
 body.dark-theme .join-quiz-banner {
   background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.9)) !important;
   border-color: var(--accent-cyan-glow) !important;
+}
+
+/* =========================================================================
+   MOBILE CHROME & SMALL-VIEWPORT OPTIMIZATIONS (360px - 768px)
+   ========================================================================= */
+@media (max-width: 768px) {
+  .app-nav {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    padding-top: max(0.65rem, env(safe-area-inset-top));
+  }
+
+  .brand-wrapper {
+    gap: 0.45rem;
+  }
+
+  .brand-title {
+    font-size: 1.05rem;
+  }
+
+  .nav-controls {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .role-switcher {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .role-tab-btn .tab-text,
+  .access-btn .tab-text,
+  .btn .tab-text {
+    display: none;
+  }
+
+  .role-tab-btn,
+  .access-btn {
+    min-height: 36px;
+    padding: 0.4rem 0.6rem;
+  }
+
+  .main-content {
+    padding: 0.9rem 0.75rem 2.25rem;
+  }
+
+  h1 {
+    font-size: 1.6rem !important;
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-size: 1.35rem !important;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  #view-login .card {
+    padding: 1.25rem !important;
+  }
+
+  /* Prevent Mobile Chrome auto-zoom on form focus */
+  .form-input,
+  .form-select,
+  .form-textarea {
+    font-size: 16px !important;
+  }
+
+  /* Single-column grids to prevent horizontal overflow */
+  .quiz-catalog-grid,
+  .examiner-quizzes-grid,
+  #adminQuizzesAnalyticsContainer {
+    grid-template-columns: 1fr !important;
+    gap: 1rem;
+  }
+
+  .examiner-stats-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.75rem;
+  }
+
+  /* Comfortable touch targets */
+  .btn {
+    min-height: 40px;
+  }
+
+  .option-item {
+    min-height: 46px;
+    padding: 0.8rem 0.9rem;
+  }
+
+  .palette-btn {
+    min-height: 40px;
+  }
+
+  /* Exam Arena */
+  .exam-header-bar {
+    padding: 0.85rem 1rem;
+    gap: 0.65rem;
+  }
+
+  .exam-quiz-title {
+    font-size: 1rem;
+  }
+
+  .question-code-snippet {
+    overflow-x: auto;
+    max-width: 100%;
+    font-size: 0.8rem;
+  }
+
+  .exam-nav-footer,
+  .question-footer {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  /* Teacher Roster & Admin Filters/Tables */
+  .roster-filters {
+    width: 100%;
+  }
+
+  .roster-filters .form-select,
+  .roster-filters .form-input {
+    max-width: 100% !important;
+    width: 100%;
+  }
+
+  .table-responsive,
+  #adminSubView-users .card,
+  #adminSubView-submissions .card {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Modals sized safely for Mobile Chrome dynamic viewport */
+  .modal-backdrop {
+    padding: 0.65rem;
+    align-items: flex-end;
+  }
+
+  .modal-dialog {
+    max-width: 100% !important;
+    width: 100%;
+    max-height: 90vh;
+    max-height: 90dvh;
+    border-radius: var(--radius-md);
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: 1rem;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  #qrCodePreviewImg {
+    max-width: 200px;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Toasts fit inside phone width */
+  .toast-container {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 1.5rem);
+  }
+}
+
+@media (max-width: 480px) {
+  .quiz-card-actions,
+  .quiz-info-chips {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .examiner-header > div:last-child,
+  #view-result .score-hero-card > div:last-child {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #view-result .score-hero-card > div:last-child .btn,
+  .examiner-header > div:last-child .btn,
+  .examiner-header > div:last-child label.btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
