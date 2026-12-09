@@ -307,8 +307,13 @@ class QuizEngine {
   }
 
   finalizeSubmission() {
+    this.closeSubmitConfirmModal();
+    if (!this.currentQuiz) return;
     this.isExamActive = false;
     if (this.timerInterval) clearInterval(this.timerInterval);
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
 
     // Calculate score
     let correctCount = 0;
