@@ -1,5 +1,5 @@
 // Progressive Web App Service Worker
-const CACHE_NAME = 'quiz-system-cache-v4-qr-pages';
+const CACHE_NAME = 'quiz-system-cache-v5-parity';
 const ASSETS = [
   './',
   './index.html',

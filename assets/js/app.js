@@ -445,31 +445,85 @@ window.confirmGenerateWithAI = async function() {
       throw new Error("API error");
     }
   } catch (err) {
-    // Local offline generation fallback
+    // Local offline generation fallback (matches requested question count)
+    const fallbackTemplates = [
+      {
+        text: `In ${topic}, which principle is fundamental to ensure high performance and maintainability (${diff} level)?`,
+        options: [
+          `Standard design patterns, decoupling, and proper validation in ${topic}`,
+          "Hardcoding all state directly into global variables",
+          "Disabling error handling routines",
+          "Bypassing network security protocols"
+        ],
+        correct: 0,
+        explanation: `Systematic decoupling, design patterns, and validation ensure stability in ${topic}.`
+      },
+      {
+        text: `When debugging or optimizing ${topic} workflows, what should be verified first?`,
+        options: [
+          "Removing automated tests to speed up deployment",
+          "Input validation, edge-case bounds, and bottleneck measurements",
+          "Ignoring error logs in production",
+          "Duplicating business logic across every module"
+        ],
+        correct: 1,
+        explanation: `Measuring bottlenecks and validating boundary inputs prevents silent failures in ${topic}.`
+      },
+      {
+        text: `Which architectural practice best improves reliability in ${topic} systems?`,
+        options: [
+          "Tightly coupling UI state with raw storage internals",
+          "Sharing mutable credentials in plain text",
+          "Modular separation of concerns with deterministic state transitions",
+          "Disabling schema validation checks"
+        ],
+        correct: 2,
+        explanation: `Separation of concerns and deterministic transitions keep ${topic} systems predictable.`
+      },
+      {
+        text: `What is a key benefit of automated verification for ${topic} (${diff} level)?`,
+        options: [
+          "Early defect detection and consistent quality across releases",
+          "Eliminating the need for documentation",
+          "Increasing latency on every request",
+          "Preventing users from accessing offline caches"
+        ],
+        correct: 0,
+        explanation: `Automated verification catches regressions early and enforces quality standards.`
+      },
+      {
+        text: `In ${topic}, why is idempotency or defensive state handling important?`,
+        options: [
+          "It allows duplicate requests to corrupt records",
+          "It ensures repeated operations produce consistent, safe outcomes",
+          "It disables caching headers completely",
+          "It removes authentication checks"
+        ],
+        correct: 1,
+        explanation: `Idempotent and defensive state handling protects data integrity under retries.`
+      }
+    ];
+    const generatedQuestions = Array.from({ length: count }, (_, idx) => {
+      const tpl = fallbackTemplates[idx % fallbackTemplates.length];
+      return {
+        id: `q-${idx + 1}`,
+        text: idx >= fallbackTemplates.length ? `[${topic} #${idx + 1}] ${tpl.text}` : tpl.text,
+        code: null,
+        options: [...tpl.options],
+        correct: tpl.correct,
+        explanation: tpl.explanation
+      };
+    });
     const newQuiz = {
       id: "quiz-ai-" + Date.now(),
       joinCode: "QZ-" + Math.floor(1000 + Math.random() * 9000),
       title: `${topic} (${diff})`,
       category: "AI Generated",
-      description: `Comprehensive evaluation for ${topic}.`,
+      description: `Comprehensive quiz for ${topic}.`,
       durationMinutes: 10,
       passingScore: 70,
       tags: [topic.split(" ")[0], diff],
-      questions: [
-        {
-          id: "q-1",
-          text: `In ${topic}, which principle is fundamental to ensure high performance and maintainability?`,
-          code: null,
-          options: [
-            `Standard design patterns, decoupling, and proper validation in ${topic}`,
-            "Hardcoding all state directly into global variables",
-            "Disabling error handling routines",
-            "Bypassing network security protocols"
-          ],
-          correct: 0,
-          explanation: `Systematic decoupling, design patterns, and validation ensure stability in ${topic}.`
-        }
-      ]
+      questions: generatedQuestions
     };
     quizStorage.saveQuiz(newQuiz);
     window.showToast(`Quiz created with Join Code: ${newQuiz.joinCode}!`, "success");

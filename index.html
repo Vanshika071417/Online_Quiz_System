@@ -358,8 +358,8 @@
               <div id="resultCorrectQuestions" style="font-size: 1.35rem; font-weight: 700; color: var(--text-main);">0 / 0</div>
             </div>
             <div class="card" style="padding: 1rem;">
-              <div style="font-size: 0.8rem; color: var(--text-muted);">Passing Criteria</div>
-              <div style="font-size: 1.35rem; font-weight: 700; color: var(--accent-cyan);">Verified</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted);">Attempted</div>
+              <div id="resultAttemptedQuestions" style="font-size: 1.35rem; font-weight: 700; color: var(--accent-cyan);">0 / 0</div>
             </div>
             <div class="card" style="padding: 1rem;">
               <div style="font-size: 0.8rem; color: var(--text-muted);">Proctor Violations</div>
@@ -410,6 +410,9 @@
               📂 Import JSON
               <input type="file" accept=".json" style="display: none;" onchange="examinerStudio.importQuiz(this.files[0])">
             </label>
+            <button class="btn btn-secondary" onclick="examinerStudio.exportBackupSnapshot()">
+              💾 Backup Data
+            </button>
           </div>
         </div>
 
@@ -748,8 +751,9 @@
             <thead style="background: var(--bg-tertiary); border-bottom: 2px solid var(--border-subtle); color: var(--text-muted); font-size: 0.775rem; text-transform: uppercase;">
               <tr>
                 <th style="padding: 0.85rem 1rem;">Candidate Name</th>
-                <th style="padding: 0.85rem 1rem;">Quiz Assessment & Code</th>
+                <th style="padding: 0.85rem 1rem;">Quiz & Code</th>
                 <th style="padding: 0.85rem 1rem; text-align: center;">Score</th>
+                <th style="padding: 0.85rem 1rem; text-align: center;">Attempted</th>
                 <th style="padding: 0.85rem 1rem; text-align: center;">Percentage</th>
                 <th style="padding: 0.85rem 1rem; text-align: center;">Result</th>
                 <th style="padding: 0.85rem 1rem; text-align: center;">Proctoring Flags</th>
@@ -1055,13 +1059,13 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="./assets/js/quiz-data.js?v=4.0"></script>
-  <script src="./assets/js/firebase-config.js?v=4.0"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.0"></script>
-  <script src="./assets/js/examiner.js?v=4.0"></script>
-  <script src="./assets/js/certificates.js?v=4.0"></script>
-  <script src="./assets/js/auth.js?v=4.0"></script>
-  <script src="./assets/js/admin.js?v=4.0"></script>
-  <script src="./assets/js/app.js?v=4.0"></script>
+  <script src="./assets/js/quiz-data.js?v=4.1"></script>
+  <script src="./assets/js/firebase-config.js?v=4.1"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.1"></script>
+  <script src="./assets/js/examiner.js?v=4.1"></script>
+  <script src="./assets/js/certificates.js?v=4.1"></script>
+  <script src="./assets/js/auth.js?v=4.1"></script>
+  <script src="./assets/js/admin.js?v=4.1"></script>
+  <script src="./assets/js/app.js?v=4.1"></script>
 </body>
 </html>

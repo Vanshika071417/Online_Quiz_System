@@ -776,6 +776,9 @@ def get_admin_comprehensive_analytics():
     recent_submissions = []
     for r in sub_rows:
         keys = r.keys()
+        total_q = r["total_questions"] or 0
+        raw_att = r["attempted_questions"] if "attempted_questions" in keys else None
+        attempted_q = total_q if (raw_att is None or (raw_att == 0 and (r["score"] or 0) > 0)) else int(raw_att)
         recent_submissions.append({
             "id": r["id"],
             "quizTitle": r["quiz_title"],
@@ -783,7 +786,8 @@ def get_admin_comprehensive_analytics():
             "teacherName": r["teacher_name"] if "teacher_name" in keys else "Prof. Alan Turing",
             "studentName": r["student_name"] if "student_name" in keys else "Candidate",
             "score": r["score"],
-            "totalQuestions": r["total_questions"],
+            "totalQuestions": total_q,
+            "attemptedQuestions": attempted_q,
             "percentage": r["percentage"],
             "passed": bool(r["passed"]),
             "cheatViolations": r["cheat_violations"] if "cheat_violations" in keys else 0,

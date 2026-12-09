@@ -8,12 +8,10 @@ Generates:
 """
 
 import os
+import csv
 import shutil
 import sqlite3
 import datetime
-import pandas as pd
-import matplotlib.pyplot as plt
-import matplotlib.ticker as ticker
 
 CHARTS_DIR = "sqc_charts"
 BACKUPS_DIR = "backups"
@@ -27,6 +25,9 @@ os.makedirs(REPORTS_DIR, exist_ok=True)
 
 def generate_pareto_chart():
     """Generates an 80/20 Pareto Chart analyzing defects and failure categories."""
+    import pandas as pd
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker as ticker
     defect_data = {
         "Defect Category": [
             "Window Focus Loss / App Switch",
@@ -81,6 +82,7 @@ def generate_pareto_chart():
 
 def generate_fishbone_diagram():
     """Generates an Ishikawa (Fishbone) Diagram for Root Cause Analysis."""
+    import matplotlib.pyplot as plt
     fig, ax = plt.subplots(figsize=(12, 7), dpi=150)
     ax.set_xlim(0, 10)
     ax.set_ylim(0, 8)
@@ -166,21 +168,37 @@ def export_class_reports_to_csv():
             name_col = "student_name"
     else:
         name_col = "student_name"
+    if "attempted_questions" not in cols:
+        cursor.execute("ALTER TABLE attempts ADD COLUMN attempted_questions INTEGER DEFAULT 0")
     conn.commit()
 
     query = f"""
         SELECT id, quiz_title, join_code, teacher_name, {name_col}, score, total_questions,
-               percentage, CASE WHEN passed = 1 THEN 'PASSED' ELSE 'FAILED' END AS result_status,
+               attempted_questions, percentage,
+               CASE WHEN passed = 1 THEN 'PASSED' ELSE 'FAILED' END AS result_status,
                cheat_violations, submitted_at
         FROM attempts
         ORDER BY submitted_at DESC
     """
-    df = pd.read_sql_query(query, conn)
+    cursor.execute(query)
+    rows = cursor.fetchall()
     conn.close()
 
     timestamp = datetime.datetime.now().strftime("%Y%m%d")
     csv_file = os.path.join(REPORTS_DIR, f"Class_Gradebook_Report_{timestamp}.csv")
-    df.to_csv(csv_file, index=False)
+    headers = [
+        "id", "quiz_title", "join_code", "teacher_name", "student_name",
+        "score", "total_questions", "attempted_questions", "percentage",
+        "result_status", "cheat_violations", "submitted_at"
+    ]
+    with open(csv_file, mode="w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(headers)
+        for r in rows:
+            row_list = list(r)
+            if (row_list[7] is None or row_list[7] == 0) and (row_list[5] or 0) > 0:
+                row_list[7] = row_list[6]
+            writer.writerow(row_list)
     print(f"[Reports] Exported class gradebook to CSV: {csv_file}")
     return csv_file
 

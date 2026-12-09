@@ -733,6 +733,24 @@ class ExaminerStudio {
     document.body.removeChild(link);
     window.showToast?.("Class Submissions Gradebook CSV downloaded!", "success");
   }
+
+  exportBackupSnapshot() {
+    const snapshot = {
+      exportedAt: new Date().toISOString(),
+      quizzes: quizStorage.getQuizzes(),
+      attempts: quizStorage.getAttempts()
+    };
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `quizsphere-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    window.showToast?.("Data backup snapshot JSON downloaded!", "success");
+  }
 }
 
 window.examinerStudio = new ExaminerStudio();

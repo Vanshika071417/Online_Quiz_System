@@ -370,6 +370,11 @@ class QuizEngine {
     document.getElementById("resultQuizTitle").textContent = attempt.quizTitle;
     document.getElementById("resultPercentageNumber").textContent = `${attempt.percentage}%`;
     document.getElementById("resultCorrectQuestions").textContent = `${attempt.score} / ${attempt.totalQuestions}`;
+    const attemptedEl = document.getElementById("resultAttemptedQuestions");
+    if (attemptedEl) {
+      const attCount = typeof attempt.attemptedQuestions === "number" ? attempt.attemptedQuestions : attempt.totalQuestions;
+      attemptedEl.textContent = `${attCount} / ${attempt.totalQuestions}`;
+    }
     document.getElementById("resultViolations").textContent = attempt.cheatViolations;
 
     // Badge status

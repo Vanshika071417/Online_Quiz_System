@@ -22,6 +22,24 @@ An integrated, multi-platform examination platform engineered in Python for **Wi
 
 ---
 
+## 🔄 Dual-Platform Feature Parity (Web & Desktop)
+
+Both the **Web PWA** ([index.html](index.html) + [assets/js/](assets/js/)) and the **Desktop App** ([desktop_app.py](desktop_app.py)) maintain strict **1:1 feature parity**—every new capability is added to both platforms:
+
+| Feature Area | Web App (PWA / GitHub Pages) | Desktop App (CustomTkinter) |
+|---|---|---|
+| **Auth & Roles** | Sign In, Register, Student / Faculty / Admin RBAC | Sign In, Register, Student / Faculty / Admin RBAC |
+| **Student Lobby** | Search quizzes, join via 6-char code or QR deep-link | Search quizzes, join via 6-char code or pasted QR URL |
+| **Live Exam & Anti-Cheat** | Timed exam, question palette, review flags, blur tracking | Timed exam, question palette, review flags, focus tracking |
+| **Result Scorecard** | Score, Attempted count, Violations, Certificate, Answer Review | Score, Attempted count, Violations, Certificate PNG, Answer Review |
+| **Quiz Studio CRUD** | Multi-question Create/Edit/Delete, JSON Import/Export | Multi-question Create/Edit/Delete, JSON Import/Export |
+| **AI Quiz Generator** | Topic, Difficulty & Count (`3`/`5`/`8`) with offline fallback | Topic, Difficulty & Count (`3`/`5`/`8`) with offline fallback |
+| **QR Code Sharing** | Scannable QR modal (optional student name), copy link, PNG download | Scannable QR dialog (optional student name), copy link, PNG save |
+| **Teacher Gradebook** | Marks Scored, Attempted, Question Breakdown modal, CSV & JSON Backup | Marks Scored, Attempted, Question Breakdown dialog, CSV & DB Snapshot |
+| **Admin Control Center** | KPIs, User Governance, Quiz Analytics, Audit Trail + CSV Exports | KPIs, User Governance, Quiz Telemetry, Audit Log + CSV Exports |
+
+---
+
 ## 📌 Academic Project Allotment Details
 
 * **Course Code & Title:** BBAT104: Fundamentals of TQM

@@ -167,12 +167,13 @@
         quizzesAnalytics: quizzesAnalytics,
         recentSubmissions: attempts.slice(0, 50).map(a => ({
           id: a.id,
-          quizTitle: a.quizTitle || "Assessment",
+          quizTitle: a.quizTitle || "Quiz",
           joinCode: a.joinCode || "QZ-1001",
           teacherName: a.teacherName || "Examiner",
           studentName: a.studentName || a.candidateName || "Candidate",
           score: a.score,
           totalQuestions: a.totalQuestions,
+          attemptedQuestions: typeof a.attemptedQuestions === "number" ? a.attemptedQuestions : a.totalQuestions,
           percentage: a.percentage,
           passed: a.passed,
           cheatViolations: a.cheatViolations || 0,
@@ -438,7 +439,7 @@
       if (subs.length === 0) {
         container.innerHTML = `
           <tr>
-            <td colspan="7" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+            <td colspan="8" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
               📋 No examination submissions recorded matching the selected filter.
             </td>
           </tr>
@@ -454,6 +455,7 @@
         const violBadge = s.cheatViolations > 0
           ? `<span style="color: var(--accent-danger); font-weight: 700;">⚠️ ${s.cheatViolations} Flag(s)</span>`
           : `<span style="color: var(--accent-success); font-size: 0.85rem;">0 Clean</span>`;
+        const attemptedQ = typeof s.attemptedQuestions === "number" ? s.attemptedQuestions : s.totalQuestions;
 
         return `
           <tr style="border-bottom: 1px solid var(--border-subtle);">
@@ -466,6 +468,9 @@
             </td>
             <td style="padding: 0.9rem 1rem; text-align: center; font-weight: 700; color: var(--text-main);">
               ${s.score} / ${s.totalQuestions}
+            </td>
+            <td style="padding: 0.9rem 1rem; text-align: center; font-weight: 700; color: var(--accent-cyan);">
+              ${attemptedQ} / ${s.totalQuestions}
             </td>
             <td style="padding: 0.9rem 1rem; text-align: center; font-weight: 800; font-size: 0.95rem; color: ${s.percentage >= 70 ? 'var(--accent-success)' : 'var(--accent-danger)'};">
               ${s.percentage}%
@@ -691,13 +696,14 @@
         window.showToast?.("No submission records to export.", "warning");
         return;
       }
-      const headers = ["Submission ID", "Student Name", "Quiz Title", "Join Code", "Marks Scored", "Total Questions", "Percentage", "Result", "Violations", "Submitted At"];
+      const headers = ["Submission ID", "Student Name", "Quiz Title", "Join Code", "Marks Scored", "Attempted Questions", "Total Questions", "Percentage", "Result", "Violations", "Submitted At"];
       const rows = submissions.map(s => [
         `"${String(s.id || "").replace(/"/g, '""')}"`,
         `"${String(s.studentName || "").replace(/"/g, '""')}"`,
         `"${String(s.quizTitle || "Quiz").replace(/"/g, '""')}"`,
         `"${String(s.joinCode || "QZ-1001").replace(/"/g, '""')}"`,
         s.score ?? 0,
+        typeof s.attemptedQuestions === "number" ? s.attemptedQuestions : (s.totalQuestions ?? 0),
         s.totalQuestions ?? 0,
         `${s.percentage ?? 0}%`,
         s.passed ? "PASSED" : "FAILED",

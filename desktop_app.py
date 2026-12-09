@@ -12,12 +12,12 @@ import shutil
 import random
 import sqlite3
 import datetime
-from urllib.parse import quote
+from urllib.parse import quote, urlparse, parse_qs
 import tkinter as tk
 from tkinter import messagebox, filedialog
 import customtkinter as ctk
 import qrcode
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from ai_quiz_generator import generate_quiz_with_ai
 from tqm_sqc_tools import (
@@ -1980,10 +1980,20 @@ class OnlineQuizDesktopApp(ctk.CTk):
             start_btn.pack(side="right")
 
     def handle_join_quiz_code(self):
-        code = self.join_input.get().strip().upper()
-        if not code:
-            messagebox.showwarning("Quiz Code", "Please enter a valid 6-character Quiz Code.")
+        raw_val = self.join_input.get().strip()
+        if not raw_val:
+            messagebox.showwarning("Quiz Code", "Please enter a valid 6-character Quiz Code or QR Share URL.")
             return
+
+        code = raw_val.upper()
+        if "code=" in raw_val.lower():
+            parsed = urlparse(raw_val)
+            qs = parse_qs(parsed.query)
+            if "code" in qs and qs["code"]:
+                code = qs["code"][0].strip().upper()
+            if "student" in qs and qs["student"] and qs["student"][0].strip():
+                self.student_name = qs["student"][0].strip()
+
         quiz = self.db.get_quiz_by_code(code)
         if not quiz:
             messagebox.showerror("Not Found", f"No quiz found matching Quiz Code: {code}")
@@ -2613,7 +2623,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
             text_color="#10b981" if is_passed else "#ef4444"
         ).pack(side="left", padx=(0, 20))
 
-        stats_meta = f"Score: {attempt['score']} / {attempt['totalQuestions']} Correct Points\nPassing Standard: 70%\nProctor Violations: {attempt['cheatViolations']}"
+        attempted_q = attempt.get("attemptedQuestions", attempt["totalQuestions"])
+        stats_meta = f"Score: {attempt['score']} / {attempt['totalQuestions']} Correct Points   •   Attempted: {attempted_q} / {attempt['totalQuestions']}\nPassing Standard: 70%\nProctor Violations: {attempt['cheatViolations']}"
         ctk.CTkLabel(
             g_inner,
             text=stats_meta,
@@ -2625,6 +2636,18 @@ class OnlineQuizDesktopApp(ctk.CTk):
         # Action Buttons
         act_row = ctk.CTkFrame(inner, fg_color="transparent")
         act_row.pack(fill="x")
+
+        cert_btn = ctk.CTkButton(
+            act_row,
+            text="📜 Download Certificate",
+            font=self.scaled_font(13, weight="bold"),
+            fg_color=c["btn_cyan"],
+            hover_color=c["btn_cyan_hover"],
+            text_color=c["btn_cyan_text"],
+            height=40,
+            command=lambda a=attempt: self.generate_certificate_png(a["studentName"], a["quizTitle"], a["percentage"])
+        )
+        cert_btn.pack(side="left", padx=(0, 10))
 
         back_btn = ctk.CTkButton(
             act_row,
@@ -2820,6 +2843,16 @@ class OnlineQuizDesktopApp(ctk.CTk):
 
         ctk.CTkButton(
             t_inner,
+            text="📂 Import JSON",
+            font=self.scaled_font(12),
+            fg_color=c["btn_neutral"],
+            hover_color=c["btn_neutral_hover"],
+            text_color=c["btn_neutral_text"],
+            command=self.handle_import_quiz_json
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            t_inner,
             text="📥 Export Gradebook CSV",
             font=self.scaled_font(12),
             fg_color=c["btn_neutral"],
@@ -2908,13 +2941,49 @@ class OnlineQuizDesktopApp(ctk.CTk):
             ctk.CTkButton(
                 q_right,
                 text="📱 QR Code",
-                width=92,
+                width=88,
                 height=30,
                 font=self.scaled_font(11, weight="bold"),
                 fg_color=c["btn_cyan"],
                 hover_color=c["btn_cyan_hover"],
                 text_color=c["btn_cyan_text"],
                 command=lambda quiz=q: self.open_qr_share_dialog(quiz)
+            ).pack(side="left", padx=(0, 6))
+
+            ctk.CTkButton(
+                q_right,
+                text="✏️ Edit",
+                width=68,
+                height=30,
+                font=self.scaled_font(11),
+                fg_color=c["btn_neutral"],
+                hover_color=c["btn_neutral_hover"],
+                text_color=c["btn_neutral_text"],
+                command=lambda quiz=q: self.open_quiz_editor_dialog(quiz)
+            ).pack(side="left", padx=(0, 6))
+
+            ctk.CTkButton(
+                q_right,
+                text="💾 Export",
+                width=74,
+                height=30,
+                font=self.scaled_font(11),
+                fg_color=c["btn_neutral"],
+                hover_color=c["btn_neutral_hover"],
+                text_color=c["btn_neutral_text"],
+                command=lambda quiz=q: self.handle_export_quiz_json(quiz)
+            ).pack(side="left", padx=(0, 6))
+
+            ctk.CTkButton(
+                q_right,
+                text="🗑️ Delete",
+                width=74,
+                height=30,
+                font=self.scaled_font(11),
+                fg_color="#ef4444",
+                hover_color="#dc2626",
+                text_color="#ffffff",
+                command=lambda quiz=q: self.handle_delete_quiz(quiz)
             ).pack(side="left")
 
         # Class Gradebook & Submissions Table
@@ -2988,7 +3057,7 @@ class OnlineQuizDesktopApp(ctk.CTk):
             th_frame = ctk.CTkFrame(table_card, fg_color=c["table_header_bg"], corner_radius=0)
             th_frame.pack(fill="x")
 
-            headers = [("Candidate", 145), ("Quiz", 175), ("Code", 80), ("Marks", 72), ("Attempted", 82), ("Percent", 72), ("Status", 88), ("Violations", 72), ("Date", 125), ("Action", 80)]
+            headers = [("Candidate", 140), ("Quiz", 165), ("Code", 76), ("Marks", 68), ("Attempted", 78), ("Percent", 68), ("Status", 84), ("Violations", 68), ("Date", 115), ("Actions", 140)]
             for h_title, h_width in headers:
                 lbl = ctk.CTkLabel(th_frame, text=h_title, font=self.scaled_font(11, weight="bold"), text_color=c["text_secondary"], width=h_width, anchor="w")
                 lbl.pack(side="left", padx=6, pady=8)
@@ -3000,30 +3069,45 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 passed = r["passed"]
                 attempted_q = r.get("attemptedQuestions", r["totalQuestions"])
                 vals = [
-                    (r["studentName"], 145, c["text_primary"]),
-                    (r["quizTitle"], 175, c["text_cyan"]),
-                    (r.get("joinCode", "QZ-1001"), 80, c["accent_primary"]),
-                    (f"{r['score']} / {r['totalQuestions']}", 72, c["text_primary"]),
-                    (f"{attempted_q} / {r['totalQuestions']}", 82, c["text_cyan"]),
-                    (f"{r['percentage']}%", 72, "#10b981" if passed else "#ef4444"),
-                    ("PASSED 🏆" if passed else "FAILED", 88, "#10b981" if passed else "#ef4444"),
-                    (str(r["cheatViolations"]), 72, "#f59e0b" if r["cheatViolations"] > 0 else c["text_dim"]),
-                    (r["submittedAt"][:16] if r["submittedAt"] else "", 125, c["text_secondary"])
+                    (r["studentName"], 140, c["text_primary"]),
+                    (r["quizTitle"], 165, c["text_cyan"]),
+                    (r.get("joinCode", "QZ-1001"), 76, c["accent_primary"]),
+                    (f"{r['score']} / {r['totalQuestions']}", 68, c["text_primary"]),
+                    (f"{attempted_q} / {r['totalQuestions']}", 78, c["text_cyan"]),
+                    (f"{r['percentage']}%", 68, "#10b981" if passed else "#ef4444"),
+                    ("PASSED 🏆" if passed else "FAILED", 84, "#10b981" if passed else "#ef4444"),
+                    (str(r["cheatViolations"]), 68, "#f59e0b" if r["cheatViolations"] > 0 else c["text_dim"]),
+                    (r["submittedAt"][:16] if r["submittedAt"] else "", 115, c["text_secondary"])
                 ]
                 for v_text, v_width, v_color in vals:
                     ctk.CTkLabel(row_frame, text=v_text, font=self.scaled_font(11), text_color=v_color, width=v_width, anchor="w").pack(side="left", padx=6, pady=7)
 
+                act_cell = ctk.CTkFrame(row_frame, fg_color="transparent")
+                act_cell.pack(side="left", padx=6, pady=5)
+
                 ctk.CTkButton(
-                    row_frame,
+                    act_cell,
                     text="📊 Details",
-                    width=74,
+                    width=68,
+                    height=26,
+                    font=self.scaled_font(10, weight="bold"),
+                    fg_color=c["btn_cyan"],
+                    hover_color=c["btn_cyan_hover"],
+                    text_color=c["btn_cyan_text"],
+                    command=lambda rec=r: self.open_attempt_detail_dialog(rec)
+                ).pack(side="left", padx=(0, 4))
+
+                ctk.CTkButton(
+                    act_cell,
+                    text="📜 Cert",
+                    width=56,
                     height=26,
                     font=self.scaled_font(10, weight="bold"),
                     fg_color=c["btn_neutral"],
                     hover_color=c["btn_neutral_hover"],
                     text_color=c["btn_neutral_text"],
-                    command=lambda rec=r: self.open_attempt_detail_dialog(rec)
-                ).pack(side="left", padx=6, pady=5)
+                    command=lambda rec=r: self.generate_certificate_png(rec["studentName"], rec["quizTitle"], rec["percentage"])
+                ).pack(side="left")
 
         quiz_filter_menu.configure(command=lambda _: render_roster_rows())
         search_student_entry.bind("<KeyRelease>", lambda _: render_roster_rows())
@@ -3533,15 +3617,16 @@ class OnlineQuizDesktopApp(ctk.CTk):
         table_card.pack(fill="both", expand=True)
 
         cols_spec = [
-            ("Attempt ID", 110, 0, "w"),
-            ("Candidate Name", 160, 0, "w"),
-            ("Assessment Title", 210, 1, "w"),
-            ("Join Code", 85, 0, "w"),
-            ("Score", 75, 0, "w"),
-            ("Percent", 75, 0, "w"),
-            ("Status", 85, 0, "w"),
-            ("Violations", 75, 0, "w"),
-            ("Submitted At", 130, 0, "w")
+            ("Attempt ID", 105, 0, "w"),
+            ("Candidate Name", 145, 0, "w"),
+            ("Quiz Title", 190, 1, "w"),
+            ("Join Code", 80, 0, "w"),
+            ("Score", 68, 0, "w"),
+            ("Attempted", 76, 0, "w"),
+            ("Percent", 68, 0, "w"),
+            ("Status", 80, 0, "w"),
+            ("Violations", 70, 0, "w"),
+            ("Submitted At", 120, 0, "w")
         ]
 
         def render_table():
@@ -3591,17 +3676,19 @@ class OnlineQuizDesktopApp(ctk.CTk):
                     row.grid_columnconfigure(col_idx, weight=col_wt, minsize=min_w)
 
                 passed = r["passed"]
+                attempted_q = r.get("attemptedQuestions", r["totalQuestions"])
                 ctk.CTkLabel(row, text=r["id"][:12], font=self.scaled_font(10), text_color=c["text_dim"], anchor="w").grid(row=0, column=0, sticky="w", padx=6, pady=4)
                 ctk.CTkLabel(row, text=r["studentName"], font=self.scaled_font(10, weight="bold"), text_color=c["text_primary"], anchor="w").grid(row=0, column=1, sticky="w", padx=6, pady=4)
                 ctk.CTkLabel(row, text=r["quizTitle"], font=self.scaled_font(10), text_color=c["text_cyan"], anchor="w").grid(row=0, column=2, sticky="w", padx=6, pady=4)
                 ctk.CTkLabel(row, text=r.get("joinCode", "QZ-1001"), font=self.scaled_font(10, weight="bold"), text_color=c["accent_primary"], anchor="w").grid(row=0, column=3, sticky="w", padx=6, pady=4)
                 ctk.CTkLabel(row, text=f"{r['score']}/{r['totalQuestions']}", font=self.scaled_font(10), text_color=c["text_primary"], anchor="w").grid(row=0, column=4, sticky="w", padx=6, pady=4)
-                ctk.CTkLabel(row, text=f"{r['percentage']}%", font=self.scaled_font(10, weight="bold"), text_color="#10b981" if passed else "#ef4444", anchor="w").grid(row=0, column=5, sticky="w", padx=6, pady=4)
-                ctk.CTkLabel(row, text="PASSED" if passed else "FAILED", font=self.scaled_font(10, weight="bold"), text_color="#10b981" if passed else "#ef4444", anchor="w").grid(row=0, column=6, sticky="w", padx=6, pady=4)
+                ctk.CTkLabel(row, text=f"{attempted_q}/{r['totalQuestions']}", font=self.scaled_font(10), text_color=c["text_cyan"], anchor="w").grid(row=0, column=5, sticky="w", padx=6, pady=4)
+                ctk.CTkLabel(row, text=f"{r['percentage']}%", font=self.scaled_font(10, weight="bold"), text_color="#10b981" if passed else "#ef4444", anchor="w").grid(row=0, column=6, sticky="w", padx=6, pady=4)
+                ctk.CTkLabel(row, text="PASSED" if passed else "FAILED", font=self.scaled_font(10, weight="bold"), text_color="#10b981" if passed else "#ef4444", anchor="w").grid(row=0, column=7, sticky="w", padx=6, pady=4)
 
                 viol = r["cheatViolations"]
-                ctk.CTkLabel(row, text=str(viol), font=self.scaled_font(10), text_color="#ef4444" if viol > 0 else c["text_dim"], anchor="w").grid(row=0, column=7, sticky="w", padx=6, pady=4)
-                ctk.CTkLabel(row, text=(r["submittedAt"] or "")[:16], font=self.scaled_font(9), text_color=c["text_secondary"], anchor="w").grid(row=0, column=8, sticky="w", padx=6, pady=4)
+                ctk.CTkLabel(row, text=str(viol), font=self.scaled_font(10), text_color="#ef4444" if viol > 0 else c["text_dim"], anchor="w").grid(row=0, column=8, sticky="w", padx=6, pady=4)
+                ctk.CTkLabel(row, text=(r["submittedAt"] or "")[:16], font=self.scaled_font(9), text_color=c["text_secondary"], anchor="w").grid(row=0, column=9, sticky="w", padx=6, pady=4)
 
         search_entry.bind("<KeyRelease>", lambda _: render_table())
         res_menu.configure(command=lambda _: render_table())
@@ -3942,16 +4029,132 @@ class OnlineQuizDesktopApp(ctk.CTk):
         else:
             ctk.CTkLabel(scroll, text="Per-question answer breakdown is recorded for new submissions.", font=self.scaled_font(11), text_color=c["text_secondary"]).pack(anchor="w", pady=8)
 
-        ctk.CTkButton(scroll, text="Close", height=32, width=100, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=dialog.destroy).pack(anchor="e", pady=(14, 4))
+        btn_bar = ctk.CTkFrame(scroll, fg_color="transparent")
+        btn_bar.pack(fill="x", pady=(14, 4))
+        ctk.CTkButton(btn_bar, text="📜 Download Certificate", height=32, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=lambda: self.generate_certificate_png(student_name, quiz_title, pct)).pack(side="left")
+        ctk.CTkButton(btn_bar, text="Close", height=32, width=100, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=dialog.destroy).pack(side="right")
+
+    @staticmethod
+    def build_certificate_image(student_name, quiz_title, percentage):
+        img = Image.new("RGB", (1000, 700), "#0f172a")
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([24, 24, 976, 676], outline="#38bdf8", width=4)
+        draw.rectangle([40, 40, 960, 660], outline="#6366f1", width=2)
+
+        try:
+            f_title = ImageFont.truetype("arialbd.ttf", 40)
+            f_name = ImageFont.truetype("arialbd.ttf", 44)
+            f_sub = ImageFont.truetype("arial.ttf", 22)
+            f_bold = ImageFont.truetype("arialbd.ttf", 26)
+            f_small = ImageFont.truetype("arial.ttf", 18)
+        except Exception:
+            f_title = f_name = f_sub = f_bold = f_small = ImageFont.load_default()
+
+        draw.text((500, 120), "CERTIFICATE OF ACHIEVEMENT", fill="#38bdf8", font=f_title, anchor="mm")
+        draw.text((500, 195), "This certifies that", fill="#cbd5e1", font=f_sub, anchor="mm")
+        draw.text((500, 270), str(student_name or "Candidate"), fill="#ffffff", font=f_name, anchor="mm")
+        draw.text((500, 345), "has successfully completed the quiz", fill="#cbd5e1", font=f_sub, anchor="mm")
+        draw.text((500, 405), str(quiz_title or "Quiz")[:55], fill="#a5b4fc", font=f_bold, anchor="mm")
+        draw.text((500, 485), f"Final Score: {percentage}%", fill="#10b981" if int(percentage or 0) >= 60 else "#f59e0b", font=f_bold, anchor="mm")
+        date_str = datetime.datetime.now().strftime("%Y-%m-%d")
+        draw.text((500, 585), f"QuizSphere Pro  •  Issued on {date_str}", fill="#94a3b8", font=f_small, anchor="mm")
+        return img
+
+    def generate_certificate_png(self, student_name, quiz_title, percentage):
+        safe_name = "".join(ch if ch.isalnum() else "-" for ch in str(student_name or "candidate").lower()).strip("-")
+        path = filedialog.asksaveasfilename(
+            defaultextension=".png",
+            initialfile=f"certificate-{safe_name or 'student'}.png",
+            filetypes=[("PNG Image", "*.png")]
+        )
+        if not path:
+            return
+        img = self.build_certificate_image(student_name, quiz_title, percentage)
+        img.save(path, format="PNG")
+        messagebox.showinfo("Certificate Saved", f"Achievement certificate saved to:\n\n{path}")
+
+    def handle_export_quiz_json(self, quiz):
+        safe_title = "".join(ch if ch.isalnum() else "-" for ch in quiz.get("title", "quiz").lower()).strip("-")
+        path = filedialog.asksaveasfilename(
+            defaultextension=".json",
+            initialfile=f"{safe_title or 'quiz'}-quiz.json",
+            filetypes=[("JSON Files", "*.json")]
+        )
+        if not path:
+            return
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(quiz, f, indent=2)
+        messagebox.showinfo("Exported", f"Quiz exported as JSON:\n\n{path}")
+
+    def handle_delete_quiz(self, quiz):
+        if messagebox.askyesno("Delete Quiz", f"Are you sure you want to delete '{quiz['title']}'?\nThis action cannot be undone."):
+            self.db.delete_quiz(quiz["id"])
+            messagebox.showinfo("Deleted", f"Quiz '{quiz['title']}' deleted.")
+            self.render_examiner_studio()
+
+    def handle_import_quiz_json(self):
+        path = filedialog.askopenfilename(filetypes=[("JSON Files", "*.json")])
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                quiz = json.load(f)
+            if not quiz.get("title") or not isinstance(quiz.get("questions"), list) or len(quiz["questions"]) == 0:
+                raise ValueError("Invalid quiz JSON schema")
+            quiz["id"] = f"quiz-{int(time.time())}"
+            if not quiz.get("joinCode"):
+                quiz["joinCode"] = f"QZ-{random.randint(1000, 9999)}"
+            if not quiz.get("teacherName"):
+                quiz["teacherName"] = self.teacher_name
+            self.db.save_quiz(quiz)
+            messagebox.showinfo("Imported", f"Imported '{quiz['title']}' (Code: {quiz['joinCode']}) successfully!")
+            self.render_examiner_studio()
+        except Exception as exc:
+            messagebox.showerror("Import Failed", f"Failed to import quiz JSON:\n{exc}")
 
     # =========================================================================
-    # DIALOGS: CREATE QUIZ & AI SYNTHESIZER
+    # DIALOGS: CREATE / EDIT QUIZ & AI SYNTHESIZER
     # =========================================================================
     def open_create_quiz_dialog(self):
+        self.open_quiz_editor_dialog(None)
+
+    def open_quiz_editor_dialog(self, quiz=None):
         c = self.get_theme_colors()
+        is_edit = quiz is not None
+        working_quiz = json.loads(json.dumps(quiz)) if is_edit else {
+            "id": f"quiz-{int(time.time())}",
+            "joinCode": f"QZ-{random.randint(1000, 9999)}",
+            "title": "",
+            "category": "Computer Science",
+            "description": "",
+            "durationMinutes": 15,
+            "passingScore": 70,
+            "teacherName": self.teacher_name,
+            "tags": ["Quiz"],
+            "questions": [
+                {
+                    "id": f"q-{int(time.time())}",
+                    "text": "Sample Question 1",
+                    "code": None,
+                    "options": ["Option A", "Option B", "Option C", "Option D"],
+                    "correct": 0,
+                    "explanation": "Explanation for why Option A is correct."
+                }
+            ]
+        }
+        if not working_quiz.get("questions"):
+            working_quiz["questions"] = [{
+                "id": f"q-{int(time.time())}",
+                "text": "Sample Question 1",
+                "code": None,
+                "options": ["Option A", "Option B", "Option C", "Option D"],
+                "correct": 0,
+                "explanation": ""
+            }]
+
         dialog = ctk.CTkToplevel(self)
-        dialog.title("Create New Quiz")
-        dialog.geometry("640x680")
+        dialog.title("Edit Quiz & Questions" if is_edit else "Create New Quiz")
+        dialog.geometry("700x740")
         dialog.transient(self)
         dialog.grab_set()
         dialog.configure(fg_color=c["bg_primary"])
@@ -3959,20 +4162,19 @@ class OnlineQuizDesktopApp(ctk.CTk):
         scroll = ctk.CTkScrollableFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
         scroll.pack(fill="both", expand=True, padx=20, pady=20)
 
-        ctk.CTkLabel(scroll, text="⚡ New Quiz Setup", font=self.scaled_font(18, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=(0, 15))
+        ctk.CTkLabel(scroll, text="✏️ Edit Quiz & Questions" if is_edit else "⚡ New Quiz Setup", font=self.scaled_font(18, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=(0, 12))
 
-        # Title
         ctk.CTkLabel(scroll, text="Quiz Title:", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=(2, 2))
         title_in = ctk.CTkEntry(scroll, placeholder_text="e.g. Distributed Database Architecture", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        title_in.insert(0, working_quiz.get("title", ""))
         title_in.pack(fill="x", pady=(0, 8))
 
-        # Join Code row
         code_row = ctk.CTkFrame(scroll, fg_color="transparent")
         code_row.pack(fill="x", pady=(0, 8))
 
         ctk.CTkLabel(code_row, text="Student Join Code:", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(0, 10))
         code_in = ctk.CTkEntry(code_row, width=140, height=36, fg_color=c["bg_card_secondary"], text_color=c["accent_primary"], border_color=c["card_border"], font=self.scaled_font(12, weight="bold"))
-        code_in.insert(0, f"QZ-{random.randint(1000, 9999)}")
+        code_in.insert(0, working_quiz.get("joinCode", f"QZ-{random.randint(1000, 9999)}"))
         code_in.pack(side="left", padx=(0, 10))
 
         def roll_code():
@@ -3981,74 +4183,140 @@ class OnlineQuizDesktopApp(ctk.CTk):
 
         ctk.CTkButton(code_row, text="🎲 Roll New", width=90, height=32, font=self.scaled_font(11), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=roll_code).pack(side="left")
 
-        # Category
         ctk.CTkLabel(scroll, text="Category:", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=(2, 2))
         cat_in = ctk.CTkEntry(scroll, placeholder_text="e.g. Cloud Engineering", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
-        cat_in.insert(0, "Cloud Engineering")
+        cat_in.insert(0, working_quiz.get("category", "Computer Science"))
         cat_in.pack(fill="x", pady=(0, 8))
 
-        # Duration & Passing Score
         meta_row = ctk.CTkFrame(scroll, fg_color="transparent")
-        meta_row.pack(fill="x", pady=(0, 10))
+        meta_row.pack(fill="x", pady=(0, 8))
 
         ctk.CTkLabel(meta_row, text="Duration (Minutes):", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(0, 6))
         dur_in = ctk.CTkEntry(meta_row, width=80, height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
-        dur_in.insert(0, "15")
+        dur_in.insert(0, str(working_quiz.get("durationMinutes", 15)))
         dur_in.pack(side="left", padx=(0, 20))
 
         ctk.CTkLabel(meta_row, text="Passing Score (%):", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(0, 6))
         pass_in = ctk.CTkEntry(meta_row, width=80, height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
-        pass_in.insert(0, "70")
+        pass_in.insert(0, str(working_quiz.get("passingScore", 70)))
         pass_in.pack(side="left")
 
-        # Question 1
-        ctk.CTkLabel(scroll, text="Question 1 Prompt:", font=self.scaled_font(12, weight="bold"), text_color=c["text_cyan"]).pack(anchor="w", pady=(10, 2))
-        q1_in = ctk.CTkEntry(scroll, placeholder_text="e.g. What guarantees read isolation in ACID transactions?", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
-        q1_in.pack(fill="x", pady=(0, 8))
+        ctk.CTkLabel(scroll, text="Description / Instructions:", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=(2, 2))
+        desc_in = ctk.CTkEntry(scroll, placeholder_text="Provide quiz overview or instructions...", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        desc_in.insert(0, working_quiz.get("description", ""))
+        desc_in.pack(fill="x", pady=(0, 10))
 
-        # Options
+        # Multi-question editor controls
+        q_nav_row = ctk.CTkFrame(scroll, fg_color=c["bg_card_secondary"], corner_radius=8, border_width=1, border_color=c["card_border"])
+        q_nav_row.pack(fill="x", pady=(4, 10))
+
+        q_status_lbl = ctk.CTkLabel(q_nav_row, text="", font=self.scaled_font(12, weight="bold"), text_color=c["text_cyan"])
+        q_status_lbl.pack(side="left", padx=12, pady=8)
+
+        q_btn_box = ctk.CTkFrame(q_nav_row, fg_color="transparent")
+        q_btn_box.pack(side="right", padx=8, pady=6)
+
+        ctk.CTkLabel(scroll, text="Question Prompt:", font=self.scaled_font(12, weight="bold"), text_color=c["text_cyan"]).pack(anchor="w", pady=(4, 2))
+        q_prompt_in = ctk.CTkEntry(scroll, placeholder_text="Type the question prompt...", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        q_prompt_in.pack(fill="x", pady=(0, 8))
+
+        correct_var = tk.IntVar(value=0)
         opt_inputs = []
         for i in range(4):
-            ctk.CTkLabel(scroll, text=f"Option {chr(65 + i)}:", font=self.scaled_font(11), text_color=c["text_secondary"]).pack(anchor="w")
-            oi = ctk.CTkEntry(scroll, height=32, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
-            oi.pack(fill="x", pady=(0, 4))
+            opt_row = ctk.CTkFrame(scroll, fg_color="transparent")
+            opt_row.pack(fill="x", pady=(0, 4))
+            ctk.CTkRadioButton(opt_row, text=f"{chr(65 + i)}", variable=correct_var, value=i, width=46, font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(side="left")
+            oi = ctk.CTkEntry(opt_row, height=32, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+            oi.pack(side="left", fill="x", expand=True)
             opt_inputs.append(oi)
 
-        opt_inputs[0].insert(0, "Multi-Version Concurrency Control (MVCC)")
-        opt_inputs[1].insert(0, "Disabling transaction rollback logs")
-        opt_inputs[2].insert(0, "Using single-threaded file locks exclusively")
-        opt_inputs[3].insert(0, "Bypassing write-ahead logging")
+        ctk.CTkLabel(scroll, text="Explanation:", font=self.scaled_font(11, weight="bold"), text_color=c["text_secondary"]).pack(anchor="w", pady=(6, 2))
+        exp_in = ctk.CTkEntry(scroll, placeholder_text="Explain why the chosen answer is correct...", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        exp_in.pack(fill="x", pady=(0, 10))
+
+        ed_state = {"idx": 0}
+
+        def save_current_q():
+            q_obj = working_quiz["questions"][ed_state["idx"]]
+            q_obj["text"] = q_prompt_in.get().strip() or "Untitled Question"
+            q_obj["options"] = [oi.get().strip() or f"Option {chr(65 + i)}" for i, oi in enumerate(opt_inputs)]
+            q_obj["correct"] = int(correct_var.get())
+            q_obj["explanation"] = exp_in.get().strip()
+
+        def load_current_q():
+            total_q = len(working_quiz["questions"])
+            idx = ed_state["idx"]
+            q_obj = working_quiz["questions"][idx]
+            q_status_lbl.configure(text=f"Question {idx + 1} of {total_q}")
+            q_prompt_in.delete(0, "end")
+            q_prompt_in.insert(0, q_obj.get("text", ""))
+            opts = q_obj.get("options", ["Option A", "Option B", "Option C", "Option D"])
+            for i, oi in enumerate(opt_inputs):
+                oi.delete(0, "end")
+                oi.insert(0, opts[i] if i < len(opts) else f"Option {chr(65 + i)}")
+            correct_var.set(int(q_obj.get("correct", 0)))
+            exp_in.delete(0, "end")
+            exp_in.insert(0, q_obj.get("explanation", ""))
+
+        def prev_q():
+            save_current_q()
+            if ed_state["idx"] > 0:
+                ed_state["idx"] -= 1
+                load_current_q()
+
+        def next_q():
+            save_current_q()
+            if ed_state["idx"] < len(working_quiz["questions"]) - 1:
+                ed_state["idx"] += 1
+                load_current_q()
+
+        def add_q():
+            save_current_q()
+            working_quiz["questions"].append({
+                "id": f"q-{int(time.time() * 1000)}",
+                "text": f"Question {len(working_quiz['questions']) + 1}",
+                "code": None,
+                "options": ["Option A", "Option B", "Option C", "Option D"],
+                "correct": 0,
+                "explanation": ""
+            })
+            ed_state["idx"] = len(working_quiz["questions"]) - 1
+            load_current_q()
+
+        def remove_q():
+            if len(working_quiz["questions"]) <= 1:
+                messagebox.showwarning("Cannot Remove", "A quiz must contain at least 1 question.")
+                return
+            working_quiz["questions"].pop(ed_state["idx"])
+            if ed_state["idx"] >= len(working_quiz["questions"]):
+                ed_state["idx"] = len(working_quiz["questions"]) - 1
+            load_current_q()
+
+        ctk.CTkButton(q_btn_box, text="◀ Prev", width=62, height=28, font=self.scaled_font(10), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=prev_q).pack(side="left", padx=2)
+        ctk.CTkButton(q_btn_box, text="Next ▶", width=62, height=28, font=self.scaled_font(10), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=next_q).pack(side="left", padx=2)
+        ctk.CTkButton(q_btn_box, text="+ Add", width=62, height=28, font=self.scaled_font(10, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=add_q).pack(side="left", padx=2)
+        ctk.CTkButton(q_btn_box, text="✕ Remove", width=74, height=28, font=self.scaled_font(10), fg_color="#ef4444", hover_color="#dc2626", text_color="#ffffff", command=remove_q).pack(side="left", padx=2)
+
+        load_current_q()
 
         def on_save():
+            save_current_q()
             title = title_in.get().strip()
             if not title:
                 messagebox.showerror("Error", "Title is required")
                 return
             join_code = code_in.get().strip().upper() or f"QZ-{random.randint(1000, 9999)}"
-            new_quiz = {
-                "id": f"quiz-{int(time.time())}",
-                "joinCode": join_code,
-                "title": title,
-                "category": cat_in.get().strip() or "General",
-                "description": "Standardized academic assessment.",
-                "durationMinutes": int(dur_in.get().strip() or 10),
-                "passingScore": int(pass_in.get().strip() or 70),
-                "teacherName": self.teacher_name,
-                "tags": [cat_in.get().strip() or "General", "Core"],
-                "questions": [
-                    {
-                        "id": f"q-{int(time.time())}",
-                        "text": q1_in.get().strip() or "Sample Question",
-                        "code": None,
-                        "options": [oi.get().strip() or f"Option {i}" for i, oi in enumerate(opt_inputs)],
-                        "correct": 0,
-                        "explanation": "Verified correct option."
-                    }
-                ]
-            }
-            self.db.save_quiz(new_quiz)
+            working_quiz["title"] = title
+            working_quiz["joinCode"] = join_code
+            working_quiz["category"] = cat_in.get().strip() or "General"
+            working_quiz["description"] = desc_in.get().strip() or "Standardized academic quiz."
+            working_quiz["durationMinutes"] = int(dur_in.get().strip() or 10)
+            working_quiz["passingScore"] = int(pass_in.get().strip() or 70)
+            working_quiz["teacherName"] = working_quiz.get("teacherName") or self.teacher_name
+            working_quiz["tags"] = working_quiz.get("tags") or [working_quiz["category"], "Core"]
+            self.db.save_quiz(working_quiz)
             dialog.destroy()
-            messagebox.showinfo("Quiz Created", f"Assessment '{title}' created with Join Code: {new_quiz['joinCode']}")
+            messagebox.showinfo("Quiz Saved", f"Quiz '{title}' saved with Join Code: {working_quiz['joinCode']}")
             self.render_examiner_studio()
 
         ctk.CTkButton(
@@ -4060,13 +4328,13 @@ class OnlineQuizDesktopApp(ctk.CTk):
             text_color="#ffffff",
             height=40,
             command=on_save
-        ).pack(fill="x", pady=(15, 10))
+        ).pack(fill="x", pady=(10, 8))
 
     def open_ai_synthesizer_dialog(self):
         c = self.get_theme_colors()
         dialog = ctk.CTkToplevel(self)
         dialog.title("AI Quiz Synthesizer")
-        dialog.geometry("560x420")
+        dialog.geometry("560x440")
         dialog.transient(self)
         dialog.grab_set()
         dialog.configure(fg_color=c["bg_primary"])
@@ -4085,15 +4353,22 @@ class OnlineQuizDesktopApp(ctk.CTk):
         diff_row = ctk.CTkFrame(content, fg_color="transparent")
         diff_row.pack(fill="x", padx=20, pady=(0, 20))
 
-        ctk.CTkLabel(diff_row, text="Difficulty:", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(0, 10))
+        ctk.CTkLabel(diff_row, text="Questions:", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(0, 8))
+        count_menu = ctk.CTkOptionMenu(diff_row, values=["3", "5", "8"], width=80, height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], button_color=c["card_border"])
+        count_menu.set("5")
+        count_menu.pack(side="left", padx=(0, 18))
+
+        ctk.CTkLabel(diff_row, text="Difficulty:", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(0, 8))
         diff_menu = ctk.CTkOptionMenu(diff_row, values=["Beginner", "Medium", "Advanced"], height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], button_color=c["card_border"])
+        diff_menu.set("Medium")
         diff_menu.pack(side="left")
 
         def on_generate():
             topic = topic_in.get().strip() or "General Technology"
             diff = diff_menu.get()
+            num_q = int(count_menu.get())
             dialog.destroy()
-            self.generate_ai_quiz(topic, diff)
+            self.generate_ai_quiz(topic, diff, num_q)
 
         ctk.CTkButton(
             content,
@@ -4106,9 +4381,9 @@ class OnlineQuizDesktopApp(ctk.CTk):
             command=on_generate
         ).pack(fill="x", padx=20, pady=(10, 20))
 
-    def generate_ai_quiz(self, topic, difficulty):
-        raw_res = generate_quiz_with_ai(topic=topic, num_questions=3, difficulty=difficulty)
-        questions = raw_res.get("questions", [])
+    def generate_ai_quiz(self, topic, difficulty, num_questions=5):
+        raw_res = generate_quiz_with_ai(topic=topic, num_questions=num_questions, difficulty=difficulty)
+        questions = raw_res if isinstance(raw_res, list) else raw_res.get("questions", [])
         if not questions:
             messagebox.showerror("Error", "Failed to synthesize questions.")
             return
@@ -4118,7 +4393,7 @@ class OnlineQuizDesktopApp(ctk.CTk):
             "joinCode": f"QZ-{random.randint(1000, 9999)}",
             "title": f"{topic} ({difficulty})",
             "category": "AI Synthesized",
-            "description": f"Automated assessment focusing on core principles of {topic}.",
+            "description": f"Automated quiz focusing on core principles of {topic}.",
             "durationMinutes": 10,
             "passingScore": 70,
             "teacherName": self.teacher_name,
@@ -4126,7 +4401,7 @@ class OnlineQuizDesktopApp(ctk.CTk):
             "questions": questions
         }
         self.db.save_quiz(new_quiz)
-        messagebox.showinfo("AI Generated", f"Assessment '{new_quiz['title']}' generated successfully with Code: {new_quiz['joinCode']}")
+        messagebox.showinfo("AI Generated", f"Quiz '{new_quiz['title']}' generated successfully with Code: {new_quiz['joinCode']}")
         self.render_examiner_studio()
 
     # =========================================================================
