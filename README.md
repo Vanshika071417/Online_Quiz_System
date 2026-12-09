@@ -5,8 +5,20 @@
 [![Quality Goal](https://img.shields.io/badge/Assigned%20Goal-Q20%20Software%20Quality-success.svg)]()
 [![System](https://img.shields.io/badge/Baseline%20System-9%20Online%20Quiz-cyan.svg)]()
 [![ER Diagram](https://img.shields.io/badge/Schema-ER%20Diagram%20v2.0-emerald.svg)](docs/ER_DIAGRAM.md)
+[![Live Website](https://img.shields.io/badge/Live%20Website-GitHub%20Pages-brightgreen.svg)](https://vanshika071417.github.io/Online_Quiz_System/)
 
 An integrated, multi-platform examination platform engineered in Python for **Windows Desktop** and **Android Mobile / Web**, designed in compliance with **Total Quality Management (TQM)** principles and **Statistical Quality Control (SQC)** audits.
+
+---
+
+## 🌐 Live Website (GitHub Pages)
+
+* **Deployed Web App:** **[https://vanshika071417.github.io/Online_Quiz_System/](https://vanshika071417.github.io/Online_Quiz_System/)**
+* **Demo Credentials:**
+  * **Student:** `student` / `student123`
+  * **Teacher / Faculty:** `faculty` / `faculty123`
+  * **Administrator:** `admin` / `admin123`
+* **Mode Note:** GitHub Pages runs the offline-first PWA client (persisting quizzes and attempts in browser `localStorage`). For centralized SQLite persistence, WebSockets, and server-side QR generation (`/api/quizzes/code/{code}/qr`), launch [server.py](server.py) locally.
 
 ---
 
@@ -23,6 +35,9 @@ An integrated, multi-platform examination platform engineered in Python for **Wi
   3. **Export Reports:** Automated CSV gradebook exports and printable achievement scorecards.
   4. **Automated Database Backups:** Automated SQLite snapshots in `backups/`.
   5. **Role Controls & Anti-Cheat:** Role-based access control (RBAC) and OS window focus tracking.
+  6. **QR Code Quiz Sharing & Auto-Join:** Teachers can generate and download scannable QR codes per quiz (with optional student assignment `?code=QZ-XXXX&student=<Name>`) on both Web and Desktop (`GET /api/quizzes/code/{code}/qr`).
+  7. **Detailed Teacher Gradebook:** Tracks and displays **Marks Scored**, **Questions Attempted**, **Wrong / Skipped** counts, and a **Question-by-Question Breakdown** modal (`attempted_questions`, `answers_json`), plus expanded CSV exports.
+  8. **Consistent Quiz Terminology:** Unified `Quiz` labeling across search bars, filters, modals, and gradebook tables on Web and Desktop.
 
 ---
 
@@ -212,9 +227,11 @@ erDiagram
         string candidate_name "Student name"
         int score "Raw score"
         int total_questions "Total questions"
+        int attempted_questions "Questions answered"
         int percentage "Score percentage"
         int passed "Binary 1 or 0 flag"
         int cheat_violations "Window switch count"
+        string answers_json "Serialized answer map"
         datetime submitted_at "Submission date"
     }
 ```
@@ -248,7 +265,7 @@ Online_Quiz_System/
 ├── DEMO_GUIDE.md                 # End-to-End Live Demonstration Walkthrough
 ├── QuizSphere_Review_Presentation.pptx # Compact 17-Slide Presentation Deck
 ├── Review_1_PPT_Deck.md          # Slide-by-Slide Speaker Notes & Viva Guide
-├── index.html                    # Mobile/Web PWA Assessment Client
+├── index.html                    # Mobile/Web PWA Quiz Client (deployed on GitHub Pages)
 ├── requirements.txt              # Core Python Dependencies
 ├── ARCHITECTURE.md               # Technical System Architecture Specification
 └── README.md                     # Project Hub & Guidelines Mapping
