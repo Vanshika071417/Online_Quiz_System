@@ -17,11 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   
   <!-- Styles -->
-  <link rel="stylesheet" href="./assets/css/variables.css?v=4.4">
-  <link rel="stylesheet" href="./assets/css/main.css?v=4.4">
-  <link rel="stylesheet" href="./assets/css/components.css?v=4.4">
-  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.4">
-  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.4">
+  <link rel="stylesheet" href="./assets/css/variables.css?v=4.6">
+  <link rel="stylesheet" href="./assets/css/main.css?v=4.6">
+  <link rel="stylesheet" href="./assets/css/components.css?v=4.6">
+  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.6">
+  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.6">
 </head>
 <body>
 
@@ -54,29 +54,38 @@
         </button>
       </div>
 
-      <!-- Accessibility & Display Controls (Theme, High Contrast, Font Resize, Minimalist Mode) -->
-      <div style="display: flex; gap: 0.35rem; align-items: center;">
-        <button id="themeToggleBtn" class="access-btn" onclick="toggleWebTheme()" title="Switch between Light and Dark Theme">
-          <span id="themeToggleIcon">☀️</span><span id="themeToggleText" class="tab-text">Light</span>
-        </button>
-        <button class="access-btn" onclick="toggleWebHighContrast()" title="Toggle High Contrast (WCAG AAA)">
-          <span>👁️</span><span class="tab-text">Contrast</span>
-        </button>
-        <button class="access-btn" onclick="adjustWebFontSize(-1)" title="Decrease Text Size">
-          <span>A-</span>
-        </button>
-        <button class="access-btn" onclick="adjustWebFontSize(1)" title="Increase Text Size">
-          <span>A+</span>
-        </button>
-        <button class="access-btn" onclick="toggleWebMinimalistLayout()" title="Toggle Minimalist Focus Mode (Hotkey: F)">
-          <span>🎯</span><span class="tab-text">Focus</span>
-        </button>
-      </div>
-
-      <!-- Cloud Sync Button -->
-      <button class="btn btn-secondary btn-sm" onclick="openCloudSettingsModal()" title="Firebase / Supabase Cloud Settings">
-        <span>☁️</span><span class="tab-text">Cloud Sync</span>
+      <!-- Quick Theme Toggle + Display & Cloud Settings Popover -->
+      <button id="themeToggleBtn" class="access-btn" onclick="toggleWebTheme()" title="Switch between Light and Dark Theme">
+        <span id="themeToggleIcon">☀️</span><span id="themeToggleText" class="tab-text">Light</span>
       </button>
+
+      <div class="display-menu-wrap">
+        <button id="displayMenuBtn" class="access-btn" onclick="toggleDisplayMenu(event)" aria-expanded="false" aria-controls="displayMenuPopover" title="Display & Cloud Settings">
+          <span>⚙️</span><span class="tab-text">Display</span>
+        </button>
+        <div id="displayMenuPopover" class="display-popover" role="menu">
+          <div class="display-popover-title">Display &amp; Accessibility</div>
+          <button type="button" class="display-popover-item" onclick="toggleWebHighContrast(); closeDisplayMenu();">
+            <span>👁️ High Contrast</span>
+            <span class="display-popover-hint">WCAG</span>
+          </button>
+          <div class="display-popover-row">
+            <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-main);">Aa Text Size</span>
+            <div style="display: flex; gap: 0.35rem;">
+              <button type="button" class="access-btn" onclick="adjustWebFontSize(-1)" title="Decrease Text Size">A-</button>
+              <button type="button" class="access-btn" onclick="adjustWebFontSize(1)" title="Increase Text Size">A+</button>
+            </div>
+          </div>
+          <button type="button" class="display-popover-item" onclick="toggleWebMinimalistLayout(); closeDisplayMenu();">
+            <span>🎯 Focus Mode</span>
+            <span class="display-popover-hint">Key: F</span>
+          </button>
+          <div class="display-popover-divider"></div>
+          <button type="button" class="display-popover-item" onclick="openCloudSettingsModal(); closeDisplayMenu();">
+            <span>☁️ Cloud Sync Settings</span>
+          </button>
+        </div>
+      </div>
 
       <!-- User Chip & Sign Out Controls -->
       <button id="navUserChip" class="access-btn badge-cyan" onclick="handleWebUserChipClick()" title="Sign In">
@@ -220,7 +229,7 @@
           <p style="color: var(--text-muted); font-size: 0.95rem;">Select a quiz to begin your timed, proctored evaluation.</p>
         </div>
 
-        <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; width: 100%; max-width: 520px; justify-content: flex-end;">
+        <div class="lobby-toolbar" style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; width: 100%; max-width: 520px; justify-content: flex-end;">
           <input type="text" id="quizSearchInput" class="form-input" placeholder="🔍 Search quizzes or topics..." style="flex: 1; min-width: 210px;">
           <button class="btn btn-secondary" onclick="openLeaderboardHistoryModal()" style="white-space: nowrap;">
             🏆 Leaderboard &amp; History
@@ -235,7 +244,7 @@
             <h3 style="font-size: 1.15rem; color: var(--text-main); margin-bottom: 0.25rem;">🔑 Have a Quiz Code from your Teacher?</h3>
             <p style="font-size: 0.85rem; color: var(--text-muted);">Enter the 6-character code (e.g. <code>QZ-1001</code>) to load your class quiz.</p>
           </div>
-          <div style="display: flex; gap: 0.5rem; width: 100%; max-width: 380px;">
+          <div class="join-code-controls" style="display: flex; gap: 0.5rem; width: 100%; max-width: 380px;">
             <input type="text" id="joinCodeInputWeb" class="form-input" placeholder="e.g. QZ-1001" style="font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;">
             <button class="btn btn-cyan" onclick="joinByCodeWeb()" style="white-space: nowrap;">Join Quiz 🚀</button>
           </div>
@@ -1103,13 +1112,13 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="./assets/js/quiz-data.js?v=4.5"></script>
-  <script src="./assets/js/firebase-config.js?v=4.5"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.5"></script>
-  <script src="./assets/js/examiner.js?v=4.5"></script>
-  <script src="./assets/js/certificates.js?v=4.5"></script>
-  <script src="./assets/js/auth.js?v=4.5"></script>
-  <script src="./assets/js/admin.js?v=4.5"></script>
-  <script src="./assets/js/app.js?v=4.5"></script>
+  <script src="./assets/js/quiz-data.js?v=4.6"></script>
+  <script src="./assets/js/firebase-config.js?v=4.6"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.6"></script>
+  <script src="./assets/js/examiner.js?v=4.6"></script>
+  <script src="./assets/js/certificates.js?v=4.6"></script>
+  <script src="./assets/js/auth.js?v=4.6"></script>
+  <script src="./assets/js/admin.js?v=4.6"></script>
+  <script src="./assets/js/app.js?v=4.6"></script>
 </body>
 </html>

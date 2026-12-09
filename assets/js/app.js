@@ -702,6 +702,29 @@ window.toggleWebTheme = function() {
   window.showToast?.(isDark ? "Dark Theme Activated" : "Professional Light Theme (Default)", "info");
 };
 
+window.toggleDisplayMenu = function(event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  const pop = document.getElementById("displayMenuPopover");
+  const btn = document.getElementById("displayMenuBtn");
+  if (!pop) return;
+  const isOpen = pop.classList.toggle("open");
+  if (btn) btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+};
+
+window.closeDisplayMenu = function() {
+  const pop = document.getElementById("displayMenuPopover");
+  const btn = document.getElementById("displayMenuBtn");
+  if (pop) pop.classList.remove("open");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+};
+
+document.addEventListener("click", (e) => {
+  const wrap = document.querySelector(".display-menu-wrap");
+  if (wrap && !wrap.contains(e.target)) {
+    window.closeDisplayMenu();
+  }
+});
+
 window.toggleWebHighContrast = function() {
   document.body.classList.toggle("high-contrast");
   const isHighContrast = document.body.classList.contains("high-contrast");
