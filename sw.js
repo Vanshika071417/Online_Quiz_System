@@ -1,5 +1,5 @@
 // Progressive Web App Service Worker
-const CACHE_NAME = 'quiz-system-cache-v3-join-roster';
+const CACHE_NAME = 'quiz-system-cache-v4-qr-pages';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,8 @@ const ASSETS = [
   './assets/js/quiz-engine.js',
   './assets/js/examiner.js',
   './assets/js/certificates.js',
+  './assets/js/auth.js',
+  './assets/js/admin.js',
   './assets/js/app.js'
 ];
 

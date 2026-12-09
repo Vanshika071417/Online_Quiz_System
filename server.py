@@ -15,8 +15,10 @@ import sqlite3
 import datetime
 import io
 import csv
+from urllib.parse import quote
 from contextlib import asynccontextmanager
 from typing import List, Optional, Dict, Any
+import qrcode
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -57,9 +59,11 @@ def init_db():
             student_name TEXT NOT NULL,
             score INTEGER NOT NULL,
             total_questions INTEGER NOT NULL,
+            attempted_questions INTEGER DEFAULT 0,
             percentage INTEGER NOT NULL,
             passed INTEGER NOT NULL,
             cheat_violations INTEGER DEFAULT 0,
+            answers_json TEXT DEFAULT '{}',
             submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (quiz_id) REFERENCES quizzes(id)
         )
@@ -85,6 +89,10 @@ def init_db():
             cursor.execute("UPDATE attempts SET student_name = candidate_name WHERE student_name = ''")
         else:
             cursor.execute("ALTER TABLE attempts ADD COLUMN student_name TEXT DEFAULT 'Candidate'")
+    if "attempted_questions" not in attempt_cols:
+        cursor.execute("ALTER TABLE attempts ADD COLUMN attempted_questions INTEGER DEFAULT 0")
+    if "answers_json" not in attempt_cols:
+        cursor.execute("ALTER TABLE attempts ADD COLUMN answers_json TEXT DEFAULT '{}'")
 
     # Users Table
     cursor.execute("""
@@ -339,6 +347,29 @@ def get_quiz_by_join_code(code: str):
         "questions": json.loads(r["questions_json"])
     }
 
+@app.get("/api/quizzes/code/{code}/qr")
+def get_quiz_qr_code(code: str, student: Optional[str] = None, base_url: Optional[str] = None):
+    """Generates a scannable PNG QR code linking directly to a quiz (and optionally a specific student)."""
+    target_base = (base_url or "http://localhost:8000").rstrip("/")
+    clean_code = code.strip().upper()
+    target_url = f"{target_base}/?code={quote(clean_code)}"
+    if student and student.strip():
+        target_url += f"&student={quote(student.strip())}"
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=3,
+    )
+    qr.add_data(target_url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#0f172a", back_color="#ffffff")
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return Response(content=buf.getvalue(), media_type="image/png")
+
 @app.post("/api/quizzes")
 def save_or_update_quiz(quiz: QuizCreateSchema):
     quiz_id = quiz.id or f"quiz-{int(datetime.datetime.now().timestamp() * 1000)}"
@@ -386,6 +417,8 @@ def submit_quiz_attempt(quiz_id: str, payload: SubmitAnswersSchema):
 
     questions = json.loads(quiz_row["questions_json"])
     total_questions = len(questions)
+    attempted_questions = sum(1 for q in questions if payload.answers.get(q["id"]) is not None)
+    unanswered_questions = max(0, total_questions - attempted_questions)
     correct_count = 0
     feedback = []
 
@@ -406,14 +439,15 @@ def submit_quiz_attempt(quiz_id: str, payload: SubmitAnswersSchema):
     percentage = round((correct_count / total_questions) * 100) if total_questions > 0 else 0
     passed = 1 if percentage >= quiz_row["passing_score"] else 0
     attempt_id = f"attempt-{int(datetime.datetime.now().timestamp() * 1000)}"
+    answers_serialized = json.dumps(payload.answers or {})
 
     cursor.execute("PRAGMA table_info(attempts)")
     attempt_cols = [c[1] for c in cursor.fetchall()]
 
     if "candidate_name" in attempt_cols:
         cursor.execute("""
-            INSERT INTO attempts (id, quiz_id, join_code, quiz_title, teacher_name, student_name, candidate_name, score, total_questions, percentage, passed, cheat_violations)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO attempts (id, quiz_id, join_code, quiz_title, teacher_name, student_name, candidate_name, score, total_questions, attempted_questions, percentage, passed, cheat_violations, answers_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             attempt_id,
             quiz_id,
@@ -424,14 +458,16 @@ def submit_quiz_attempt(quiz_id: str, payload: SubmitAnswersSchema):
             payload.studentName,
             correct_count,
             total_questions,
+            attempted_questions,
             percentage,
             passed,
-            payload.cheatViolations
+            payload.cheatViolations,
+            answers_serialized
         ))
     else:
         cursor.execute("""
-            INSERT INTO attempts (id, quiz_id, join_code, quiz_title, teacher_name, student_name, score, total_questions, percentage, passed, cheat_violations)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO attempts (id, quiz_id, join_code, quiz_title, teacher_name, student_name, score, total_questions, attempted_questions, percentage, passed, cheat_violations, answers_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             attempt_id,
             quiz_id,
@@ -441,9 +477,11 @@ def submit_quiz_attempt(quiz_id: str, payload: SubmitAnswersSchema):
             payload.studentName,
             correct_count,
             total_questions,
+            attempted_questions,
             percentage,
             passed,
-            payload.cheatViolations
+            payload.cheatViolations,
+            answers_serialized
         ))
     conn.commit()
     conn.close()
@@ -452,6 +490,8 @@ def submit_quiz_attempt(quiz_id: str, payload: SubmitAnswersSchema):
         "attemptId": attempt_id,
         "score": correct_count,
         "totalQuestions": total_questions,
+        "attemptedQuestions": attempted_questions,
+        "unansweredQuestions": unanswered_questions,
         "percentage": percentage,
         "passed": bool(passed),
         "passingScore": quiz_row["passing_score"],
@@ -473,14 +513,31 @@ def get_teacher_class_reports(teacher: Optional[str] = None):
     rows = cursor.fetchall()
     reports = []
     for r in rows:
+        keys = r.keys()
+        total_q = r["total_questions"] or 0
+        raw_attempted = r["attempted_questions"] if "attempted_questions" in keys else None
+        if raw_attempted is None or (raw_attempted == 0 and (r["score"] or 0) > 0):
+            attempted_q = total_q
+        else:
+            attempted_q = int(raw_attempted)
+        raw_answers = r["answers_json"] if "answers_json" in keys else "{}"
+        try:
+            parsed_answers = json.loads(raw_answers or "{}")
+        except Exception:
+            parsed_answers = {}
         reports.append({
             "id": r["id"],
+            "quizId": r["quiz_id"],
             "quizTitle": r["quiz_title"],
             "joinCode": r["join_code"],
             "teacherName": r["teacher_name"],
             "studentName": r["student_name"],
             "score": r["score"],
-            "totalQuestions": r["total_questions"],
+            "totalQuestions": total_q,
+            "attemptedQuestions": attempted_q,
+            "unansweredQuestions": max(0, total_q - attempted_q),
+            "wrongAnswers": max(0, attempted_q - (r["score"] or 0)),
+            "answers": parsed_answers,
             "percentage": r["percentage"],
             "passed": bool(r["passed"]),
             "cheatViolations": r["cheat_violations"],

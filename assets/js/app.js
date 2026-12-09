@@ -145,6 +145,7 @@ window.quickLoginDemo = async function(username, password) {
       window.switchView("examiner");
     } else {
       window.switchView("student-lobby");
+      window.checkPendingQrQuiz?.();
     }
     window.showToast?.(`Welcome back, ${user.full_name} (${user.role.toUpperCase()})!`, "success");
   } catch (err) {
@@ -178,6 +179,7 @@ window.handleWebSignInSubmit = async function(e) {
       window.switchView("examiner");
     } else {
       window.switchView("student-lobby");
+      window.checkPendingQrQuiz?.();
     }
     window.showToast?.(`Welcome back, ${user.full_name}!`, "success");
   } catch (err) {
@@ -214,6 +216,7 @@ window.handleWebRegisterSubmit = async function(e) {
       window.switchView("examiner");
     } else {
       window.switchView("student-lobby");
+      window.checkPendingQrQuiz?.();
     }
     window.showToast?.(`Account registered successfully! Welcome, ${user.full_name}.`, "success");
   } catch (err) {
@@ -270,7 +273,7 @@ function renderStudentCatalog() {
           <div class="info-chip"><span>🎯</span> Pass: ${quiz.passingScore}%</div>
         </div>
       </div>
-      <button class="btn btn-cyan" onclick="openStartExamModal('${quiz.id}')">Start Assessment ⚡</button>
+      <button class="btn btn-cyan" onclick="openStartExamModal('${quiz.id}')">Start Quiz ⚡</button>
     `;
     container.appendChild(card);
   });
@@ -317,7 +320,7 @@ window.confirmAndBeginExam = function() {
   document.getElementById("examHeaderQuizTitle").textContent = quiz.title;
   quizEngine.startQuiz(quiz, name);
   window.switchView("exam-arena");
-  window.showToast(`Welcome ${name}! Assessment started.`, "success");
+  window.showToast(`Welcome ${name}! Quiz started.`, "success");
 };
 
 // Cloud Settings Modal
@@ -368,11 +371,32 @@ window.joinByCodeWeb = async function() {
   }
 
   if (found) {
-    window.showToast(`Found Assessment: "${found.title}"`, "success");
+    window.showToast(`Found Quiz: "${found.title}"`, "success");
     openStartExamModal(found.id);
   } else {
     window.showToast(`Quiz with code '${code}' not found. Check code with your teacher.`, "danger");
   }
+};
+
+// Handle QR Code Deep-Link Auto-Join (?code=QZ-XXXX&student=Name)
+window.checkPendingQrQuiz = function() {
+  const pendingCode = sessionStorage.getItem("pending_qr_code");
+  if (!pendingCode) return;
+
+  const pendingStudent = sessionStorage.getItem("pending_qr_student") || "";
+  sessionStorage.removeItem("pending_qr_code");
+  sessionStorage.removeItem("pending_qr_student");
+
+  const joinInput = document.getElementById("joinCodeInputWeb");
+  if (joinInput) joinInput.value = pendingCode;
+
+  const nameInput = document.getElementById("candidateNameInput");
+  const currentUser = window.authManager ? window.authManager.getCurrentUser() : null;
+  if (nameInput) {
+    nameInput.value = pendingStudent || currentUser?.full_name || "Candidate";
+  }
+
+  window.joinByCodeWeb();
 };
 
 // AI Quiz Generator Modals & Handlers
@@ -407,7 +431,7 @@ window.confirmGenerateWithAI = async function() {
         joinCode: "QZ-" + Math.floor(1000 + Math.random() * 9000),
         title: `${topic} (${diff})`,
         category: "AI Generated",
-        description: `Curriculum assessment for ${topic} at ${diff} difficulty level.`,
+        description: `Curriculum quiz for ${topic} at ${diff} difficulty level.`,
         durationMinutes: 10,
         passingScore: 70,
         tags: [topic.split(" ")[0], diff, "AI"],
@@ -548,12 +572,28 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Capture QR code deep-link parameters (?code=QZ-XXXX&student=Name)
+  const urlParams = new URLSearchParams(window.location.search);
+  const qrCodeParam = (urlParams.get("code") || "").trim().toUpperCase();
+  const qrStudentParam = (urlParams.get("student") || "").trim();
+  if (qrCodeParam) {
+    sessionStorage.setItem("pending_qr_code", qrCodeParam);
+    if (qrStudentParam) {
+      sessionStorage.setItem("pending_qr_student", qrStudentParam);
+    }
+    const cleanUrl = window.location.pathname + window.location.hash;
+    window.history.replaceState({}, document.title, cleanUrl);
+  }
+
   // Initialize Authentication State & View Session
   if (window.authManager) {
     window.authManager.updateNavSessionState();
     const user = window.authManager.getCurrentUser();
     if (!user) {
       window.switchView("login");
+      if (qrCodeParam) {
+        window.showToast?.(`Sign in as a student to start QR Quiz (${qrCodeParam}).`, "info");
+      }
     } else {
       const role = (user.role || "student").toLowerCase();
       if (role === "admin") {
@@ -562,6 +602,7 @@ document.addEventListener("DOMContentLoaded", () => {
         window.switchView("examiner");
       } else {
         window.switchView("student-lobby");
+        window.checkPendingQrQuiz?.();
       }
     }
   } else {

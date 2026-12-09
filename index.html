@@ -214,13 +214,13 @@
     <section id="view-student-lobby" class="view-section">
       <div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem;">
         <div>
-          <span class="badge badge-cyan" style="margin-bottom: 0.5rem;">Cross-Platform Assessment Engine</span>
+          <span class="badge badge-cyan" style="margin-bottom: 0.5rem;">Cross-Platform Quiz Engine</span>
           <h1 style="font-size: 2.25rem; font-weight: 800; color: var(--text-main); letter-spacing: -0.02em;">Explore Available Quizzes</h1>
-          <p style="color: var(--text-muted); font-size: 0.95rem;">Select an assessment to begin your timed, proctored evaluation.</p>
+          <p style="color: var(--text-muted); font-size: 0.95rem;">Select a quiz to begin your timed, proctored evaluation.</p>
         </div>
 
         <div style="width: 100%; max-width: 360px;">
-          <input type="text" id="quizSearchInput" class="form-input" placeholder="🔍 Search assessments or topics...">
+          <input type="text" id="quizSearchInput" class="form-input" placeholder="🔍 Search quizzes or topics...">
         </div>
       </div>
 
@@ -229,7 +229,7 @@
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
           <div>
             <h3 style="font-size: 1.15rem; color: var(--text-main); margin-bottom: 0.25rem;">🔑 Have a Quiz Code from your Teacher?</h3>
-            <p style="font-size: 0.85rem; color: var(--text-muted);">Enter the 6-character code (e.g. <code>QZ-1001</code>) to load your class assessment.</p>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Enter the 6-character code (e.g. <code>QZ-1001</code>) to load your class quiz.</p>
           </div>
           <div style="display: flex; gap: 0.5rem; width: 100%; max-width: 380px;">
             <input type="text" id="joinCodeInputWeb" class="form-input" placeholder="e.g. QZ-1001" style="font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;">
@@ -322,7 +322,7 @@
             </div>
 
             <button class="btn btn-cyan" style="width: 100%;" onclick="quizEngine.openSubmitConfirmModal()">
-              Submit Assessment ✔️
+              Submit Quiz ✔️
             </button>
           </div>
         </div>
@@ -337,7 +337,7 @@
           <span id="resultStatusBadge" class="badge badge-success" style="font-size: 0.85rem; padding: 0.35rem 0.9rem; margin-bottom: 1.25rem;">
             PASSED
           </span>
-          <h2 style="font-size: 1.85rem; color: var(--text-main); margin-bottom: 0.25rem;" id="resultQuizTitle">Assessment Title</h2>
+          <h2 style="font-size: 1.85rem; color: var(--text-main); margin-bottom: 0.25rem;" id="resultQuizTitle">Quiz Title</h2>
           <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
             Candidate: <strong id="resultCandidateName" style="color: var(--accent-cyan);">Candidate</strong>
           </p>
@@ -457,14 +457,14 @@
         <div class="card submissions-roster-card">
           <div class="roster-header-bar">
             <div>
-              <span class="badge badge-cyan" style="margin-bottom: 0.35rem;">Class Assessment Gradebook</span>
+              <span class="badge badge-cyan" style="margin-bottom: 0.35rem;">Class Quiz Gradebook</span>
               <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-main);">Student Submissions & Roster</h2>
-              <p style="font-size: 0.85rem; color: var(--text-muted);">Real-time list of all students who joined and completed your tests.</p>
+              <p style="font-size: 0.85rem; color: var(--text-muted);">Real-time list of all students who joined and completed your quizzes.</p>
             </div>
             
             <div class="roster-filters">
               <select id="rosterQuizFilter" class="form-select" style="max-width: 220px; font-size: 0.85rem; padding: 0.45rem 0.75rem;" onchange="examinerStudio.filterSubmissions()">
-                <option value="ALL">All Assessments</option>
+                <option value="ALL">All Quizzes</option>
               </select>
 
               <input type="text" id="rosterSearchStudent" class="form-input" placeholder="🔍 Search student name..." style="max-width: 200px; font-size: 0.85rem; padding: 0.45rem 0.75rem;" oninput="examinerStudio.filterSubmissions()">
@@ -483,14 +483,15 @@
               <thead>
                 <tr>
                   <th>Student Name</th>
-                  <th>Assessment Title</th>
+                  <th>Quiz Title</th>
                   <th>Join Code</th>
-                  <th>Score</th>
+                  <th>Marks Scored</th>
+                  <th>Attempted</th>
                   <th>Percentage</th>
                   <th>Status</th>
                   <th>Violations</th>
                   <th>Submitted At</th>
-                  <th>Certificate</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="studentSubmissionsTableBody">
@@ -507,18 +508,18 @@
     <section id="view-builder" class="view-section">
       <div style="margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
         <div>
-          <span class="badge badge-cyan">Visual Assessment Builder</span>
+          <span class="badge badge-cyan">Visual Quiz Builder</span>
           <h2 style="font-size: 1.75rem; color: var(--text-main);">Edit Quiz & Questions</h2>
         </div>
         <div style="display: flex; gap: 0.75rem;">
           <button class="btn btn-secondary" onclick="switchView('examiner')">Cancel</button>
-          <button class="btn btn-primary" onclick="examinerStudio.saveFullQuiz()">💾 Save Assessment</button>
+          <button class="btn btn-primary" onclick="examinerStudio.saveFullQuiz()">💾 Save Quiz</button>
         </div>
       </div>
 
       <!-- Quiz General Settings Panel -->
       <div class="card" style="margin-bottom: 1.5rem;">
-        <h3 style="font-size: 1.1rem; margin-bottom: 1rem; color: var(--text-main);">Assessment Details</h3>
+        <h3 style="font-size: 1.1rem; margin-bottom: 1rem; color: var(--text-main);">Quiz Details</h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
           <div class="form-group">
             <label class="form-label">Quiz Title</label>
@@ -768,11 +769,11 @@
 
   <!-- MODALS -->
 
-  <!-- 1. Start Assessment Modal -->
+  <!-- 1. Start Quiz Modal -->
   <div id="startExamModal" class="modal-backdrop">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 class="modal-title">Assessment Readiness Check</h3>
+        <h3 class="modal-title">Quiz Readiness Check</h3>
         <button class="modal-close" onclick="closeStartExamModal()">✕</button>
       </div>
       <div class="modal-body">
@@ -803,7 +804,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeStartExamModal()">Cancel</button>
-        <button class="btn btn-cyan" onclick="confirmAndBeginExam()">Start Assessment Now ⚡</button>
+        <button class="btn btn-cyan" onclick="confirmAndBeginExam()">Start Quiz Now ⚡</button>
       </div>
     </div>
   </div>
@@ -988,6 +989,63 @@
     </div>
   </div>
 
+  <!-- 7. Share Quiz via QR Code Modal -->
+  <div id="quizQrModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title">📱 Share Quiz via QR Code</h3>
+        <button class="modal-close" onclick="examinerStudio.closeQrShareModal()">✕</button>
+      </div>
+      <div class="modal-body" style="text-align: center;">
+        <h4 id="qrModalQuizTitle" style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">Quiz Title</h4>
+        <div style="margin-bottom: 1rem;">
+          <span id="qrModalJoinCode" class="badge badge-indigo" style="font-size: 0.85rem; padding: 0.3rem 0.75rem;">CODE: QZ-1001</span>
+        </div>
+
+        <div class="form-group" style="text-align: left; margin-bottom: 1rem;">
+          <label class="form-label" style="font-size: 0.85rem;">Assign to Specific Student (Optional)</label>
+          <input type="text" id="qrStudentNameInput" class="form-input" placeholder="e.g. Alex Mercer (leave blank for any student)" oninput="examinerStudio.updateQrCodePreview()">
+          <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.3rem;">
+            Scanning this QR code opens the quiz directly for that student with their name &amp; code pre-filled.
+          </p>
+        </div>
+
+        <div style="display: inline-block; padding: 14px; background: #ffffff; border-radius: var(--radius-md); border: 1px solid var(--border-medium); margin-bottom: 1rem;">
+          <img id="qrCodePreviewImg" src="" alt="Quiz QR Code" style="width: 220px; height: 220px; display: block;">
+        </div>
+
+        <div class="form-group" style="text-align: left; margin-bottom: 0;">
+          <label class="form-label" style="font-size: 0.8rem;">Direct Quiz Share Link</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" id="qrShareLinkInput" class="form-input" readonly style="font-size: 0.8rem; font-family: var(--font-mono);">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="examinerStudio.copyQrShareLink()">📋 Copy</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+        <button class="btn btn-secondary" onclick="examinerStudio.closeQrShareModal()">Close</button>
+        <button class="btn btn-cyan btn-sm" onclick="examinerStudio.downloadQrImage()">⬇️ Download QR PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Teacher Student Submission Details Modal -->
+  <div id="teacherAttemptDetailModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3 id="teacherAttemptDetailTitle" class="modal-title">📊 Student Submission Details</h3>
+        <button class="modal-close" onclick="examinerStudio.closeAttemptDetailModal()">✕</button>
+      </div>
+      <div id="teacherAttemptDetailBody" class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <!-- Populated dynamically by examinerStudio.openAttemptDetailModal() -->
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+        <button class="btn btn-secondary" onclick="examinerStudio.closeAttemptDetailModal()">Close</button>
+        <button id="teacherAttemptDetailCertBtn" class="btn btn-cyan btn-sm">📜 Download Certificate</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container"></div>
 
@@ -997,13 +1055,13 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="./assets/js/quiz-data.js?v=3.1"></script>
-  <script src="./assets/js/firebase-config.js?v=3.1"></script>
-  <script src="./assets/js/quiz-engine.js?v=3.1"></script>
-  <script src="./assets/js/examiner.js?v=3.1"></script>
-  <script src="./assets/js/certificates.js?v=3.1"></script>
-  <script src="./assets/js/auth.js?v=3.1"></script>
-  <script src="./assets/js/admin.js?v=3.2"></script>
-  <script src="./assets/js/app.js?v=3.1"></script>
+  <script src="./assets/js/quiz-data.js?v=4.0"></script>
+  <script src="./assets/js/firebase-config.js?v=4.0"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.0"></script>
+  <script src="./assets/js/examiner.js?v=4.0"></script>
+  <script src="./assets/js/certificates.js?v=4.0"></script>
+  <script src="./assets/js/auth.js?v=4.0"></script>
+  <script src="./assets/js/admin.js?v=4.0"></script>
+  <script src="./assets/js/app.js?v=4.0"></script>
 </body>
 </html>

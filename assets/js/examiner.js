@@ -5,6 +5,16 @@ class ExaminerStudio {
     this.currentEditingQuiz = null;
     this.currentQuestionIndex = 0;
     this.allSubmissions = [];
+    this.activeQrQuiz = null;
+  }
+
+  escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   init() {
@@ -69,6 +79,7 @@ class ExaminerStudio {
         </div>
         <div class="quiz-card-actions">
           <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${code}'); window.showToast('Copied Join Code: ${code} for students!', 'success')">📋 Copy Code</button>
+          <button class="btn btn-cyan btn-sm" onclick="examinerStudio.openQrShareModal('${quiz.id}')">📱 QR Code</button>
           <button class="btn btn-secondary btn-sm" onclick="examinerStudio.editQuiz('${quiz.id}')">✏️ Edit</button>
           <button class="btn btn-secondary btn-sm" onclick="examinerStudio.exportQuiz('${quiz.id}')">💾 Export</button>
           <button class="btn btn-danger btn-sm" onclick="examinerStudio.deleteQuiz('${quiz.id}')">🗑️ Delete</button>
@@ -332,12 +343,17 @@ class ExaminerStudio {
         serverReports.forEach(r => {
           map.set(r.id, {
             id: r.id,
+            quizId: r.quizId,
             quizTitle: r.quizTitle,
             joinCode: r.joinCode,
             studentName: r.studentName,
             candidateName: r.studentName,
             score: r.score,
             totalQuestions: r.totalQuestions,
+            attemptedQuestions: r.attemptedQuestions,
+            unansweredQuestions: r.unansweredQuestions,
+            wrongAnswers: r.wrongAnswers,
+            answers: r.answers || {},
             percentage: r.percentage,
             passed: r.passed,
             cheatViolations: r.cheatViolations,
@@ -364,7 +380,7 @@ class ExaminerStudio {
     if (filterSelect) {
       const quizzes = quizStorage.getQuizzes();
       const currentVal = filterSelect.value || "ALL";
-      filterSelect.innerHTML = `<option value="ALL">All Assessments (${this.allSubmissions.length})</option>`;
+      filterSelect.innerHTML = `<option value="ALL">All Quizzes (${this.allSubmissions.length})</option>`;
       quizzes.forEach(q => {
         const opt = document.createElement("option");
         opt.value = q.joinCode || q.id;
@@ -400,8 +416,8 @@ class ExaminerStudio {
     if (filtered.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="9" style="text-align:center; padding:2.5rem 1rem; color:var(--text-muted);">
-            No student submissions found. Share the <strong>Quiz Join Code</strong> with students to take the test.
+          <td colspan="10" style="text-align:center; padding:2.5rem 1rem; color:var(--text-muted);">
+            No student submissions found. Share the <strong>Quiz Join Code</strong> or <strong>QR Code</strong> with students to take the quiz.
           </td>
         </tr>
       `;
@@ -411,17 +427,25 @@ class ExaminerStudio {
     filtered.forEach(sub => {
       const row = document.createElement("tr");
       const name = sub.studentName || sub.candidateName || "Candidate";
-      const title = sub.quizTitle || "Assessment";
+      const title = sub.quizTitle || "Quiz";
       const code = sub.joinCode || "QZ-1001";
+      const totalQ = Number(sub.totalQuestions || 0);
+      const score = Number(sub.score || 0);
+      const attemptedQ = this.getAttemptedCount(sub);
+      const skippedQ = Math.max(0, totalQ - attemptedQ);
       const passed = sub.passed;
       const dateStr = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString() : "Just now";
       const violations = sub.cheatViolations || 0;
 
       row.innerHTML = `
-        <td><strong style="color:var(--text-main); font-size:0.95rem;">👤 ${name}</strong></td>
-        <td><span style="color:var(--text-muted);">${title}</span></td>
-        <td><span class="badge badge-cyan" style="font-weight:700;">${code}</span></td>
-        <td><strong style="color:var(--text-main);">${sub.score} / ${sub.totalQuestions}</strong></td>
+        <td><strong style="color:var(--text-main); font-size:0.95rem;">👤 ${this.escapeHtml(name)}</strong></td>
+        <td><span style="color:var(--text-muted);">${this.escapeHtml(title)}</span></td>
+        <td><span class="badge badge-cyan" style="font-weight:700;">${this.escapeHtml(code)}</span></td>
+        <td><strong style="color:var(--text-main);">${score} / ${totalQ}</strong></td>
+        <td>
+          <strong style="color:var(--text-main);">${attemptedQ} / ${totalQ}</strong>
+          ${skippedQ > 0 ? `<div style="font-size:0.72rem; color:var(--text-muted);">${skippedQ} skipped</div>` : ""}
+        </td>
         <td><strong style="color:${passed ? '#059669' : '#dc2626'};">${sub.percentage}%</strong></td>
         <td>
           <span class="badge ${passed ? 'badge-success' : 'badge-danger'}">
@@ -431,15 +455,246 @@ class ExaminerStudio {
         <td>
           ${violations > 0 ? `<span style="color:#d97706; font-weight:700;">⚠️ ${violations}</span>` : `<span style="color:var(--text-dim);">0</span>`}
         </td>
-        <td><span style="color:var(--text-dim); font-size:0.8rem;">${dateStr}</span></td>
+        <td><span style="color:var(--text-dim); font-size:0.8rem;">${this.escapeHtml(dateStr)}</span></td>
         <td>
-          <button class="btn btn-secondary btn-sm" onclick="generateCertificate('${name.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}', ${sub.percentage})" title="Download Student Certificate">
-            📜 Certificate
-          </button>
+          <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+            <button class="btn btn-cyan btn-sm" onclick="examinerStudio.openAttemptDetailModal('${this.escapeHtml(sub.id)}')" title="View Score & Question Breakdown">
+              📊 Details
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="generateCertificate('${name.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}', ${sub.percentage})" title="Download Student Certificate">
+              📜 Cert
+            </button>
+          </div>
         </td>
       `;
       tbody.appendChild(row);
     });
+  }
+
+  getAttemptedCount(sub) {
+    const totalQ = Number(sub.totalQuestions || 0);
+    if (typeof sub.attemptedQuestions === "number" && !Number.isNaN(sub.attemptedQuestions)) {
+      return Math.min(totalQ, Math.max(0, sub.attemptedQuestions));
+    }
+    if (sub.answers && typeof sub.answers === "object") {
+      const answered = Object.values(sub.answers).filter(v => v !== undefined && v !== null).length;
+      if (answered > 0 || Number(sub.score || 0) === 0) {
+        return Math.min(totalQ, answered);
+      }
+    }
+    return totalQ;
+  }
+
+  openQrShareModal(quizId) {
+    const quizzes = quizStorage.getQuizzes();
+    const quiz = quizzes.find(q => q.id === quizId);
+    if (!quiz) return;
+
+    this.activeQrQuiz = quiz;
+    const titleEl = document.getElementById("qrModalQuizTitle");
+    const codeEl = document.getElementById("qrModalJoinCode");
+    const studentInput = document.getElementById("qrStudentNameInput");
+
+    if (titleEl) titleEl.textContent = quiz.title;
+    if (codeEl) codeEl.textContent = `CODE: ${quiz.joinCode || "QZ-1001"}`;
+    if (studentInput) studentInput.value = "";
+
+    this.updateQrCodePreview();
+    document.getElementById("quizQrModal")?.classList.add("open");
+  }
+
+  closeQrShareModal() {
+    document.getElementById("quizQrModal")?.classList.remove("open");
+  }
+
+  buildQrShareUrl() {
+    if (!this.activeQrQuiz) return "";
+    const code = this.activeQrQuiz.joinCode || "QZ-1001";
+    const student = (document.getElementById("qrStudentNameInput")?.value || "").trim();
+    const origin = (window.location.origin && window.location.origin !== "null")
+      ? window.location.origin
+      : "http://localhost:8000";
+    const basePath = window.location.pathname || "/";
+    const url = new URL(basePath, origin);
+    url.searchParams.set("code", code);
+    if (student) {
+      url.searchParams.set("student", student);
+    }
+    return url.toString();
+  }
+
+  updateQrCodePreview() {
+    if (!this.activeQrQuiz) return;
+    const code = this.activeQrQuiz.joinCode || "QZ-1001";
+    const student = (document.getElementById("qrStudentNameInput")?.value || "").trim();
+    const shareUrl = this.buildQrShareUrl();
+
+    const linkInput = document.getElementById("qrShareLinkInput");
+    if (linkInput) linkInput.value = shareUrl;
+
+    const imgEl = document.getElementById("qrCodePreviewImg");
+    if (imgEl) {
+      const origin = (window.location.origin && window.location.origin !== "null")
+        ? window.location.origin
+        : "http://localhost:8000";
+      const apiParams = new URLSearchParams({ base_url: origin });
+      if (student) apiParams.set("student", student);
+      const localQrEndpoint = `/api/quizzes/code/${encodeURIComponent(code)}/qr?${apiParams.toString()}`;
+      const fallbackUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(shareUrl)}`;
+      const isStaticHost = window.location.hostname.endsWith("github.io") || window.location.protocol === "file:";
+
+      if (isStaticHost) {
+        imgEl.onerror = null;
+        imgEl.src = fallbackUrl;
+      } else {
+        imgEl.onerror = () => {
+          if (imgEl.src !== fallbackUrl) {
+            imgEl.src = fallbackUrl;
+          }
+        };
+        imgEl.src = localQrEndpoint;
+      }
+    }
+  }
+
+  copyQrShareLink() {
+    const shareUrl = document.getElementById("qrShareLinkInput")?.value || this.buildQrShareUrl();
+    if (!shareUrl) return;
+    navigator.clipboard.writeText(shareUrl);
+    window.showToast?.("Quiz QR share link copied to clipboard!", "success");
+  }
+
+  async downloadQrImage() {
+    if (!this.activeQrQuiz) return;
+    const imgEl = document.getElementById("qrCodePreviewImg");
+    const src = imgEl?.src;
+    if (!src) return;
+    const code = (this.activeQrQuiz.joinCode || "QZ-1001").toLowerCase();
+    try {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error("QR image fetch failed");
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `quiz-qr-${code}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      window.showToast?.("Quiz QR PNG downloaded!", "success");
+    } catch (e) {
+      window.open(src, "_blank");
+      window.showToast?.("Opened QR image in new tab.", "info");
+    }
+  }
+
+  openAttemptDetailModal(attemptId) {
+    const sub = this.allSubmissions.find(s => s.id === attemptId);
+    if (!sub) return;
+
+    const name = sub.studentName || sub.candidateName || "Candidate";
+    const title = sub.quizTitle || "Quiz";
+    const code = sub.joinCode || "QZ-1001";
+    const totalQ = Number(sub.totalQuestions || 0);
+    const score = Number(sub.score || 0);
+    const attemptedQ = this.getAttemptedCount(sub);
+    const wrongQ = Math.max(0, attemptedQ - score);
+    const skippedQ = Math.max(0, totalQ - attemptedQ);
+    const dateStr = sub.submittedAt ? new Date(sub.submittedAt).toLocaleString() : "Just now";
+
+    const titleEl = document.getElementById("teacherAttemptDetailTitle");
+    if (titleEl) titleEl.textContent = `📊 ${name} — Submission Details`;
+
+    const certBtn = document.getElementById("teacherAttemptDetailCertBtn");
+    if (certBtn) {
+      certBtn.onclick = () => generateCertificate(name, title, sub.percentage);
+    }
+
+    const quizzes = quizStorage.getQuizzes();
+    const quiz = quizzes.find(
+      q => (sub.quizId && q.id === sub.quizId) || (q.joinCode && q.joinCode.toUpperCase() === code.toUpperCase())
+    );
+    const answers = sub.answers || {};
+    const hasAnswers = Object.keys(answers).length > 0;
+
+    let breakdownHtml = "";
+    if (quiz && Array.isArray(quiz.questions) && quiz.questions.length > 0 && hasAnswers) {
+      breakdownHtml = quiz.questions.map((q, idx) => {
+        const selected = answers[q.id];
+        const isSkipped = selected === undefined || selected === null;
+        const isCorrect = !isSkipped && selected === q.correct;
+        const badgeClass = isCorrect ? "badge-success" : (isSkipped ? "badge-warning" : "badge-danger");
+        const badgeText = isCorrect ? "Correct" : (isSkipped ? "Skipped" : "Wrong");
+        const chosenText = !isSkipped && q.options[selected] !== undefined ? q.options[selected] : "Not Attempted";
+        const correctText = q.options[q.correct] !== undefined ? q.options[q.correct] : "";
+
+        return `
+          <div class="card" style="padding:0.85rem; margin-bottom:0.75rem; border-left:4px solid ${isCorrect ? 'var(--accent-success)' : (isSkipped ? 'var(--accent-warning)' : 'var(--accent-danger)')};">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+              <strong style="font-size:0.875rem;">Question ${idx + 1}</strong>
+              <span class="badge ${badgeClass}">${badgeText}</span>
+            </div>
+            <div style="font-size:0.875rem; color:var(--text-main); margin-bottom:0.4rem;">${this.escapeHtml(q.text)}</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">
+              Student Answer: <strong style="color:${isCorrect ? '#10b981' : (isSkipped ? '#d97706' : '#ef4444')};">${this.escapeHtml(chosenText)}</strong>
+              &nbsp;&bull;&nbsp;
+              Correct Answer: <strong style="color:#10b981;">${this.escapeHtml(correctText)}</strong>
+            </div>
+          </div>
+        `;
+      }).join("");
+    } else {
+      breakdownHtml = `
+        <div style="padding:1rem; background:var(--bg-tertiary); border-radius:var(--radius-sm); font-size:0.85rem; color:var(--text-muted);">
+          Per-question response breakdown is captured automatically for new submissions.
+        </div>
+      `;
+    }
+
+    const bodyEl = document.getElementById("teacherAttemptDetailBody");
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <div style="margin-bottom:1rem;">
+          <div style="font-size:1.05rem; font-weight:700; color:var(--text-main);">${this.escapeHtml(title)}</div>
+          <div style="font-size:0.825rem; color:var(--text-muted); margin-top:0.2rem;">
+            Code: <strong style="color:var(--accent-cyan);">${this.escapeHtml(code)}</strong> &bull; Submitted: ${this.escapeHtml(dateStr)}
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.75rem; margin-bottom:1.25rem;">
+          <div class="card" style="padding:0.75rem; text-align:center;">
+            <div style="font-size:0.72rem; color:var(--text-muted);">Marks Scored</div>
+            <div style="font-size:1.25rem; font-weight:800; color:var(--text-main);">${score} / ${totalQ}</div>
+          </div>
+          <div class="card" style="padding:0.75rem; text-align:center;">
+            <div style="font-size:0.72rem; color:var(--text-muted);">Attempted</div>
+            <div style="font-size:1.25rem; font-weight:800; color:var(--accent-cyan);">${attemptedQ} / ${totalQ}</div>
+          </div>
+          <div class="card" style="padding:0.75rem; text-align:center;">
+            <div style="font-size:0.72rem; color:var(--text-muted);">Wrong / Skipped</div>
+            <div style="font-size:1.1rem; font-weight:700; color:#ef4444;">${wrongQ} <span style="color:var(--text-muted); font-size:0.85rem;">/ ${skippedQ}</span></div>
+          </div>
+          <div class="card" style="padding:0.75rem; text-align:center;">
+            <div style="font-size:0.72rem; color:var(--text-muted);">Percentage</div>
+            <div style="font-size:1.25rem; font-weight:800; color:${sub.passed ? '#10b981' : '#ef4444'};">${sub.percentage}%</div>
+          </div>
+          <div class="card" style="padding:0.75rem; text-align:center;">
+            <div style="font-size:0.72rem; color:var(--text-muted);">Violations</div>
+            <div style="font-size:1.25rem; font-weight:800; color:${(sub.cheatViolations || 0) > 0 ? '#d97706' : 'var(--text-dim)'};">${sub.cheatViolations || 0}</div>
+          </div>
+        </div>
+
+        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-main); margin-bottom:0.75rem;">Question-by-Question Breakdown</h4>
+        ${breakdownHtml}
+      `;
+    }
+
+    document.getElementById("teacherAttemptDetailModal")?.classList.add("open");
+  }
+
+  closeAttemptDetailModal() {
+    document.getElementById("teacherAttemptDetailModal")?.classList.remove("open");
   }
 
   exportSubmissionsCSV() {
@@ -448,18 +703,25 @@ class ExaminerStudio {
       return;
     }
 
-    const headers = ["Student Name", "Assessment Title", "Join Code", "Score", "Total Questions", "Percentage", "Status", "Violations", "Submitted At"];
-    const rows = this.allSubmissions.map(s => [
-      `"${(s.studentName || s.candidateName || 'Candidate').replace(/"/g, '""')}"`,
-      `"${(s.quizTitle || 'Assessment').replace(/"/g, '""')}"`,
-      `"${s.joinCode || 'QZ-1001'}"`,
-      s.score,
-      s.totalQuestions,
-      `${s.percentage}%`,
-      s.passed ? "PASSED" : "FAILED",
-      s.cheatViolations || 0,
-      `"${s.submittedAt || ''}"`
-    ]);
+    const headers = ["Student Name", "Quiz Title", "Join Code", "Marks Scored", "Attempted Questions", "Skipped Questions", "Total Questions", "Percentage", "Status", "Violations", "Submitted At"];
+    const rows = this.allSubmissions.map(s => {
+      const totalQ = Number(s.totalQuestions || 0);
+      const attemptedQ = this.getAttemptedCount(s);
+      const skippedQ = Math.max(0, totalQ - attemptedQ);
+      return [
+        `"${(s.studentName || s.candidateName || 'Candidate').replace(/"/g, '""')}"`,
+        `"${(s.quizTitle || 'Quiz').replace(/"/g, '""')}"`,
+        `"${s.joinCode || 'QZ-1001'}"`,
+        s.score,
+        attemptedQ,
+        skippedQ,
+        totalQ,
+        `${s.percentage}%`,
+        s.passed ? "PASSED" : "FAILED",
+        s.cheatViolations || 0,
+        `"${s.submittedAt || ''}"`
+      ];
+    });
 
     const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
     const encodedUri = encodeURI(csvContent);

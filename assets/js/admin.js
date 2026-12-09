@@ -657,17 +657,61 @@
     }
 
     exportUsersCSV() {
-      window.open("/api/admin/export/users.csv", "_blank");
-      if (typeof window.showToast === "function") {
-        window.showToast("Exporting registered users roster to CSV...", "info");
+      const users = this.users || [];
+      if (users.length === 0) {
+        window.showToast?.("No user records to export.", "warning");
+        return;
       }
+      const headers = ["No", "User ID", "Username", "Full Name", "Role", "Department", "Quizzes Taken", "Avg Score", "Pass Rate", "Flags"];
+      const rows = users.map((u, idx) => [
+        u.user_no || idx + 1,
+        `"${String(u.id || "").replace(/"/g, '""')}"`,
+        `"${String(u.username || "").replace(/"/g, '""')}"`,
+        `"${String(u.full_name || "").replace(/"/g, '""')}"`,
+        `"${String(u.role || "").replace(/"/g, '""')}"`,
+        `"${String(u.department || "").replace(/"/g, '""')}"`,
+        u.total_attempts ?? 0,
+        `${u.avg_score ?? 0}%`,
+        `${u.pass_rate ?? 0}%`,
+        u.total_violations ?? 0
+      ]);
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", `users-roster-${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.showToast?.("Users roster CSV downloaded!", "success");
     }
 
     exportSubmissionsCSV() {
-      window.open("/api/admin/export/submissions.csv", "_blank");
-      if (typeof window.showToast === "function") {
-        window.showToast("Exporting comprehensive submissions audit to CSV...", "info");
+      const submissions = this.analytics?.recentSubmissions || [];
+      if (submissions.length === 0) {
+        window.showToast?.("No submission records to export.", "warning");
+        return;
       }
+      const headers = ["Submission ID", "Student Name", "Quiz Title", "Join Code", "Marks Scored", "Total Questions", "Percentage", "Result", "Violations", "Submitted At"];
+      const rows = submissions.map(s => [
+        `"${String(s.id || "").replace(/"/g, '""')}"`,
+        `"${String(s.studentName || "").replace(/"/g, '""')}"`,
+        `"${String(s.quizTitle || "Quiz").replace(/"/g, '""')}"`,
+        `"${String(s.joinCode || "QZ-1001").replace(/"/g, '""')}"`,
+        s.score ?? 0,
+        s.totalQuestions ?? 0,
+        `${s.percentage ?? 0}%`,
+        s.passed ? "PASSED" : "FAILED",
+        s.cheatViolations ?? 0,
+        `"${String(s.submittedAt || "").replace(/"/g, '""')}"`
+      ]);
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", `submissions-audit-${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.showToast?.("Submissions audit CSV downloaded!", "success");
     }
 
     setupEventListeners() {

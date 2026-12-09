@@ -301,7 +301,7 @@ class QuizEngine {
   }
 
   autoSubmitDueToTime() {
-    window.showToast?.("Time has expired! Submitting test automatically...", "warning");
+    window.showToast?.("Time has expired! Submitting quiz automatically...", "warning");
     this.closeSubmitConfirmModal();
     this.finalizeSubmission();
   }
@@ -319,6 +319,10 @@ class QuizEngine {
     });
 
     const totalQuestions = this.currentQuiz.questions.length;
+    const attemptedQuestions = this.currentQuiz.questions.filter(
+      q => this.answers[q.id] !== undefined && this.answers[q.id] !== null
+    ).length;
+    const unansweredQuestions = Math.max(0, totalQuestions - attemptedQuestions);
     const scorePercentage = Math.round((correctCount / totalQuestions) * 100);
     const passed = scorePercentage >= this.currentQuiz.passingScore;
 
@@ -333,6 +337,9 @@ class QuizEngine {
       submittedAt: new Date().toISOString(),
       score: correctCount,
       totalQuestions: totalQuestions,
+      attemptedQuestions: attemptedQuestions,
+      unansweredQuestions: unansweredQuestions,
+      wrongAnswers: Math.max(0, attemptedQuestions - correctCount),
       percentage: scorePercentage,
       passed: passed,
       cheatViolations: this.cheatViolations,
