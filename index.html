@@ -220,8 +220,11 @@
           <p style="color: var(--text-muted); font-size: 0.95rem;">Select a quiz to begin your timed, proctored evaluation.</p>
         </div>
 
-        <div style="width: 100%; max-width: 360px;">
-          <input type="text" id="quizSearchInput" class="form-input" placeholder="🔍 Search quizzes or topics...">
+        <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; width: 100%; max-width: 520px; justify-content: flex-end;">
+          <input type="text" id="quizSearchInput" class="form-input" placeholder="🔍 Search quizzes or topics..." style="flex: 1; min-width: 210px;">
+          <button class="btn btn-secondary" onclick="openLeaderboardHistoryModal()" style="white-space: nowrap;">
+            🏆 Leaderboard &amp; History
+          </button>
         </div>
       </div>
 
@@ -271,6 +274,17 @@
         </div>
       </div>
 
+      <!-- Live Progress Bar -->
+      <div class="card" style="padding: 0.65rem 1rem; margin-bottom: 1rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.35rem;">
+          <span id="examProgressText">Progress: 0 / 0 Answered (0%)</span>
+          <span style="font-size: 0.75rem; color: var(--text-dim);">Shortcuts: 1-4 / A-D, ←/→, M, S</span>
+        </div>
+        <div style="width: 100%; height: 8px; background: var(--bg-tertiary); border-radius: 999px; overflow: hidden; border: 1px solid var(--border-subtle);">
+          <div id="examProgressFill" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent-indigo), var(--accent-cyan)); transition: width 0.25s ease;"></div>
+        </div>
+      </div>
+
       <div class="exam-arena">
         <!-- Main Question Area -->
         <div>
@@ -310,7 +324,7 @@
         <!-- Question Palette Sidebar -->
         <div>
           <div class="card palette-card">
-            <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: #ffffff;">Question Matrix</h4>
+            <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text-main);">Question Matrix</h4>
             <div class="palette-legend">
               <div class="legend-item"><span class="legend-dot answered"></span> Answered</div>
               <div class="legend-item"><span class="legend-dot unanswered"></span> Unattempted</div>
@@ -451,7 +465,10 @@
 
         <!-- Quiz Management Catalog -->
         <div>
-          <h2 style="font-size: 1.35rem; margin-bottom: 1rem; color: var(--text-main);">Manage Question Banks</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+            <h2 style="font-size: 1.35rem; margin: 0; color: var(--text-main);">Manage Question Banks</h2>
+            <input type="text" id="examinerQuizSearch" class="form-input" placeholder="🔍 Filter quizzes by title, category, or code..." style="max-width: 340px;" oninput="examinerStudio.renderQuizCatalog()">
+          </div>
           <div id="examinerQuizList" class="examiner-quizzes-grid">
             <!-- Rendered by examiner.js -->
           </div>
@@ -802,6 +819,10 @@
           </ul>
         </div>
 
+        <label style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.875rem; color: var(--text-main); cursor: pointer; margin-bottom: 0.6rem;">
+          <input type="checkbox" id="shuffleQuestionsCheckbox" style="accent-color: var(--accent-indigo); width: 16px; height: 16px;">
+          🔀 Shuffle question order for this attempt
+        </label>
         <label style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.875rem; color: var(--text-main); cursor: pointer;">
           <input type="checkbox" id="fullscreenCheckbox" checked style="accent-color: var(--accent-cyan); width: 16px; height: 16px;">
           Enable Fullscreen Mode for optimal test environment
@@ -1051,6 +1072,28 @@
     </div>
   </div>
 
+  <!-- 9. Student Leaderboard & Attempt History Modal -->
+  <div id="leaderboardHistoryModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 740px;">
+      <div class="modal-header">
+        <h3 class="modal-title">🏆 Leaderboard &amp; Attempt History</h3>
+        <button class="modal-close" onclick="closeLeaderboardHistoryModal()">✕</button>
+      </div>
+      <div class="modal-body" style="max-height: 72vh; overflow-y: auto;">
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+          <button id="lbTabBtnLeaderboard" class="btn btn-cyan btn-sm" onclick="switchLeaderboardTab('leaderboard')">🏆 Top Leaderboard</button>
+          <button id="lbTabBtnHistory" class="btn btn-secondary btn-sm" onclick="switchLeaderboardTab('history')">📊 My Attempt History</button>
+        </div>
+        <div id="leaderboardHistoryBody">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeLeaderboardHistoryModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container"></div>
 
@@ -1060,13 +1103,13 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="./assets/js/quiz-data.js?v=4.4"></script>
-  <script src="./assets/js/firebase-config.js?v=4.4"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.4"></script>
-  <script src="./assets/js/examiner.js?v=4.4"></script>
-  <script src="./assets/js/certificates.js?v=4.4"></script>
-  <script src="./assets/js/auth.js?v=4.4"></script>
-  <script src="./assets/js/admin.js?v=4.4"></script>
-  <script src="./assets/js/app.js?v=4.4"></script>
+  <script src="./assets/js/quiz-data.js?v=4.5"></script>
+  <script src="./assets/js/firebase-config.js?v=4.5"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.5"></script>
+  <script src="./assets/js/examiner.js?v=4.5"></script>
+  <script src="./assets/js/certificates.js?v=4.5"></script>
+  <script src="./assets/js/auth.js?v=4.5"></script>
+  <script src="./assets/js/admin.js?v=4.5"></script>
+  <script src="./assets/js/app.js?v=4.5"></script>
 </body>
 </html>

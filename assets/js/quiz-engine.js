@@ -120,6 +120,20 @@ class QuizEngine {
     this.startTimer();
     this.renderCurrentQuestion();
     this.renderPalette();
+    this.updateProgressBar();
+  }
+
+  updateProgressBar() {
+    if (!this.currentQuiz) return;
+    const total = this.currentQuiz.questions.length || 0;
+    const answered = this.currentQuiz.questions.filter(
+      q => this.answers[q.id] !== undefined && this.answers[q.id] !== null
+    ).length;
+    const pct = total > 0 ? Math.round((answered / total) * 100) : 0;
+    const textEl = document.getElementById("examProgressText");
+    const fillEl = document.getElementById("examProgressFill");
+    if (textEl) textEl.textContent = `Progress: ${answered} / ${total} Answered (${pct}%)`;
+    if (fillEl) fillEl.style.width = `${pct}%`;
   }
 
   startTimer() {
@@ -221,6 +235,7 @@ class QuizEngine {
     }
 
     this.renderPalette();
+    this.updateProgressBar();
   }
 
   selectOption(optIndex) {
@@ -434,7 +449,7 @@ class QuizEngine {
             ${isCorrect ? 'Correct' : (isSkipped ? 'Skipped' : 'Incorrect')}
           </span>
         </div>
-        <p style="margin-bottom:0.75rem; color:#fff;">${q.text}</p>
+        <p style="margin-bottom:0.75rem; color:var(--text-main);">${q.text}</p>
         <div style="font-size:0.875rem; margin-bottom:0.5rem;">
           <div style="color:var(--text-muted);">Your Answer: <strong style="color:${isCorrect ? '#10b981' : '#ef4444'}">${userSelected !== undefined ? q.options[userSelected] : 'Not Answered'}</strong></div>
           <div style="color:var(--text-muted);">Correct Answer: <strong style="color:#10b981">${q.options[q.correct]}</strong></div>

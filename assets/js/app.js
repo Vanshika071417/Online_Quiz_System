@@ -313,14 +313,159 @@ window.confirmAndBeginExam = function() {
   }
 
   const quizzes = quizStorage.getQuizzes();
-  const quiz = quizzes.find(q => q.id === pendingExamQuizId);
-  if (!quiz) return;
+  const found = quizzes.find(q => q.id === pendingExamQuizId);
+  if (!found) return;
+
+  const quiz = JSON.parse(JSON.stringify(found));
+  const shuffleCheck = document.getElementById("shuffleQuestionsCheckbox");
+  if (shuffleCheck && shuffleCheck.checked && Array.isArray(quiz.questions)) {
+    for (let i = quiz.questions.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [quiz.questions[i], quiz.questions[j]] = [quiz.questions[j], quiz.questions[i]];
+    }
+  }
 
   closeStartExamModal();
   document.getElementById("examHeaderQuizTitle").textContent = quiz.title;
   quizEngine.startQuiz(quiz, name);
   window.switchView("exam-arena");
   window.showToast(`Welcome ${name}! Quiz started.`, "success");
+};
+
+// Leaderboard & Student Attempt History Modal
+window._lbCache = [];
+window._lbActiveTab = "leaderboard";
+
+window.openLeaderboardHistoryModal = async function() {
+  const modal = document.getElementById("leaderboardHistoryModal");
+  if (!modal) return;
+  modal.classList.add("open");
+  const bodyEl = document.getElementById("leaderboardHistoryBody");
+  if (bodyEl) {
+    bodyEl.innerHTML = `<div style="text-align:center; padding:2rem; color:var(--text-muted);">⏳ Loading leaderboard &amp; attempt history...</div>`;
+  }
+
+  let attempts = (window.quizStorage?.getAttempts() || []).slice();
+  try {
+    const res = await fetch("/api/teacher/reports");
+    if (res.ok) {
+      const serverRows = await res.json();
+      const byId = new Map();
+      attempts.forEach(a => byId.set(a.id, a));
+      serverRows.forEach(r => byId.set(r.id, r));
+      attempts = Array.from(byId.values());
+    }
+  } catch (e) { /* offline fallback */ }
+
+  window._lbCache = attempts;
+  window.switchLeaderboardTab(window._lbActiveTab || "leaderboard");
+};
+
+window.closeLeaderboardHistoryModal = function() {
+  document.getElementById("leaderboardHistoryModal")?.classList.remove("open");
+};
+
+window.switchLeaderboardTab = function(tab) {
+  window._lbActiveTab = tab;
+  const btnLb = document.getElementById("lbTabBtnLeaderboard");
+  const btnHist = document.getElementById("lbTabBtnHistory");
+  if (btnLb && btnHist) {
+    btnLb.className = tab === "leaderboard" ? "btn btn-cyan btn-sm" : "btn btn-secondary btn-sm";
+    btnHist.className = tab === "history" ? "btn btn-cyan btn-sm" : "btn btn-secondary btn-sm";
+  }
+
+  const bodyEl = document.getElementById("leaderboardHistoryBody");
+  if (!bodyEl) return;
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const attempts = window._lbCache || [];
+
+  if (tab === "leaderboard") {
+    const ranked = [...attempts].sort((a, b) => (b.percentage - a.percentage) || (b.score - a.score)).slice(0, 15);
+    if (ranked.length === 0) {
+      bodyEl.innerHTML = `<div style="text-align:center; padding:2rem; color:var(--text-muted);">No quiz submissions yet. Complete a quiz to claim #1 on the leaderboard!</div>`;
+      return;
+    }
+    bodyEl.innerHTML = `
+      <div class="table-responsive">
+        <table class="roster-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Student</th>
+              <th>Quiz</th>
+              <th>Marks</th>
+              <th>Attempted</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ranked.map((r, i) => {
+              const medal = i === 0 ? "🥇" : (i === 1 ? "🥈" : (i === 2 ? "🥉" : `#${i + 1}`));
+              const totalQ = Number(r.totalQuestions || 0);
+              const attQ = typeof r.attemptedQuestions === "number" ? r.attemptedQuestions : totalQ;
+              return `
+                <tr>
+                  <td><strong>${medal}</strong></td>
+                  <td><strong>${esc(r.studentName || r.candidateName || "Candidate")}</strong></td>
+                  <td>${esc(r.quizTitle || "Quiz")}</td>
+                  <td>${r.score ?? 0} / ${totalQ}</td>
+                  <td>${attQ} / ${totalQ}</td>
+                  <td><strong style="color:${r.passed ? '#10b981' : '#ef4444'};">${r.percentage ?? 0}%</strong></td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    const user = window.authManager ? window.authManager.getCurrentUser() : null;
+    const uname = (user?.username || "").toLowerCase();
+    const fname = (user?.full_name || "").toLowerCase();
+    const mine = attempts.filter(a => {
+      const s = (a.studentName || a.candidateName || "").toLowerCase();
+      return !user || (fname && s === fname) || (uname && s === uname) || s === "candidate";
+    }).sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
+
+    if (mine.length === 0) {
+      bodyEl.innerHTML = `<div style="text-align:center; padding:2rem; color:var(--text-muted);">You haven't completed any quizzes yet.</div>`;
+      return;
+    }
+    bodyEl.innerHTML = `
+      <div class="table-responsive">
+        <table class="roster-table">
+          <thead>
+            <tr>
+              <th>Quiz</th>
+              <th>Marks</th>
+              <th>Attempted</th>
+              <th>Result</th>
+              <th>Date</th>
+              <th>Certificate</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${mine.map(r => {
+              const totalQ = Number(r.totalQuestions || 0);
+              const attQ = typeof r.attemptedQuestions === "number" ? r.attemptedQuestions : totalQ;
+              const sName = String(r.studentName || r.candidateName || "Candidate").replace(/'/g, "\\'");
+              const qTitle = String(r.quizTitle || "Quiz").replace(/'/g, "\\'");
+              return `
+                <tr>
+                  <td><strong>${esc(r.quizTitle || "Quiz")}</strong></td>
+                  <td>${r.score ?? 0} / ${totalQ}</td>
+                  <td>${attQ} / ${totalQ}</td>
+                  <td><span class="badge ${r.passed ? 'badge-success' : 'badge-danger'}">${r.percentage ?? 0}% ${r.passed ? 'PASSED' : 'FAILED'}</span></td>
+                  <td style="font-size:0.8rem; color:var(--text-muted);">${r.submittedAt ? esc(new Date(r.submittedAt).toLocaleString()) : "Recent"}</td>
+                  <td><button class="btn btn-secondary btn-sm" onclick="generateCertificate('${sName}', '${qTitle}', ${r.percentage ?? 0})">📜 Cert</button></td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
 };
 
 // Cloud Settings Modal

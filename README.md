@@ -29,10 +29,10 @@ Both the **Web PWA** ([index.html](index.html) + [assets/js/](assets/js/)) and t
 | Feature Area | Web App (PWA / GitHub Pages) | Desktop App (CustomTkinter) |
 |---|---|---|
 | **Auth & Roles** | Sign In, Register, Student / Faculty / Admin RBAC | Sign In, Register, Student / Faculty / Admin RBAC |
-| **Student Lobby** | Search quizzes, join via 6-char code or QR deep-link | Search quizzes, join via 6-char code or pasted QR URL |
-| **Live Exam & Anti-Cheat** | Timed exam, question palette, review flags, blur tracking | Timed exam, question palette, review flags, focus tracking |
+| **Student Lobby** | Search quizzes, Leaderboard & Attempt History, join via 6-char code or QR deep-link | Search quizzes, Leaderboard & Attempt History, join via 6-char code or pasted QR URL |
+| **Live Exam & Anti-Cheat** | Timed exam, shuffle toggle, live progress bar, hotkeys, palette, review flags, blur tracking | Timed exam, shuffle toggle, live progress bar, hotkeys, palette, review flags, focus tracking |
 | **Result Scorecard** | Score, Attempted count, Violations, Certificate, Answer Review | Score, Attempted count, Violations, Certificate PNG, Answer Review |
-| **Quiz Studio CRUD** | Multi-question Create/Edit/Delete, JSON Import/Export | Multi-question Create/Edit/Delete, JSON Import/Export |
+| **Quiz Studio CRUD** | Quiz search filter, Multi-question Create/Edit/Delete, Printable Question Paper, JSON Import/Export | Quiz search filter, Multi-question Create/Edit/Delete, Printable Question Paper, JSON Import/Export |
 | **AI Quiz Generator** | Topic, Difficulty & Count (`3`/`5`/`8`) with offline fallback | Topic, Difficulty & Count (`3`/`5`/`8`) with offline fallback |
 | **QR Code Sharing** | Scannable QR modal (optional student name), copy link, PNG download | Scannable QR dialog (optional student name), copy link, PNG save |
 | **Teacher Gradebook** | Marks Scored, Attempted, Question Breakdown modal, CSV & JSON Backup | Marks Scored, Attempted, Question Breakdown dialog, CSV & DB Snapshot |

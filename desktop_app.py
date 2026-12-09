@@ -1766,14 +1766,25 @@ class OnlineQuizDesktopApp(ctk.CTk):
             text_color=c["text_secondary"]
         ).pack(anchor="w", pady=(2, 0))
 
-        # Real-time search box on the right of header
+        # Real-time search box & Leaderboard button on the right of header
         right_search = ctk.CTkFrame(header_row, fg_color="transparent")
         right_search.pack(side="right", anchor="e", pady=(10, 0))
+
+        ctk.CTkButton(
+            right_search,
+            text="🏆 Leaderboard & History",
+            height=40,
+            font=self.scaled_font(12, weight="bold"),
+            fg_color=c["btn_neutral"],
+            hover_color=c["btn_neutral_hover"],
+            text_color=c["btn_neutral_text"],
+            command=self.open_leaderboard_history_dialog
+        ).pack(side="right", padx=(10, 0))
 
         self.search_entry = ctk.CTkEntry(
             right_search,
             placeholder_text="🔍 Search quizzes or topics...",
-            width=320,
+            width=280,
             height=40,
             font=self.scaled_font(12),
             fg_color=c["bg_card"],
@@ -2077,17 +2088,29 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 anchor="w"
             ).pack(anchor="w", padx=15, pady=1)
 
+        shuffle_var = tk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            content,
+            text="🔀 Shuffle question order for this attempt",
+            variable=shuffle_var,
+            font=self.scaled_font(12, weight="bold"),
+            text_color=c["text_primary"]
+        ).pack(anchor="w", padx=25, pady=(0, 8))
+
         # Buttons Row
         btns_row = ctk.CTkFrame(content, fg_color="transparent")
-        btns_row.pack(fill="x", padx=25, pady=(10, 20))
+        btns_row.pack(fill="x", padx=25, pady=(6, 20))
 
         def on_begin():
             custom_name = name_in.get().strip()
             if custom_name:
                 self.student_name = custom_name
                 self.user_chip_btn.configure(text=f"👤 {self.student_name}")
+            run_quiz = json.loads(json.dumps(quiz))
+            if shuffle_var.get() and isinstance(run_quiz.get("questions"), list):
+                random.shuffle(run_quiz["questions"])
             modal.destroy()
-            self.start_live_exam(quiz)
+            self.start_live_exam(run_quiz)
 
         begin_btn = ctk.CTkButton(
             btns_row,
@@ -2236,6 +2259,20 @@ class OnlineQuizDesktopApp(ctk.CTk):
             command=self.confirm_exam_submission
         )
         submit_btn.pack(side="left")
+
+        # Live Progress Bar
+        answered_count = sum(1 for qq in self.active_quiz["questions"] if qq["id"] in self.user_answers)
+        prog_ratio = (answered_count / total_q) if total_q > 0 else 0
+        prog_pct = round(prog_ratio * 100)
+        prog_card = ctk.CTkFrame(exam_container, fg_color=c["bg_card"], corner_radius=8, border_width=1, border_color=c["card_border"])
+        prog_card.pack(fill="x", pady=(0, 12))
+        prog_lbl_row = ctk.CTkFrame(prog_card, fg_color="transparent")
+        prog_lbl_row.pack(fill="x", padx=14, pady=(8, 4))
+        ctk.CTkLabel(prog_lbl_row, text=f"Progress: {answered_count} / {total_q} Answered ({prog_pct}%)", font=self.scaled_font(11, weight="bold"), text_color=c["text_secondary"]).pack(side="left")
+        ctk.CTkLabel(prog_lbl_row, text="Shortcuts: 1-4 / A-D, ←/→, M, S", font=self.scaled_font(10), text_color=c["text_dim"]).pack(side="right")
+        prog_bar = ctk.CTkProgressBar(prog_card, height=8, progress_color=c["accent_primary"])
+        prog_bar.set(prog_ratio)
+        prog_bar.pack(fill="x", padx=14, pady=(0, 10))
 
         # Split Body (Question Card Column vs Palette Matrix Column)
         body_split = ctk.CTkFrame(exam_container, fg_color="transparent")
@@ -2871,120 +2908,167 @@ class OnlineQuizDesktopApp(ctk.CTk):
             command=self.handle_db_backup
         ).pack(side="left")
 
-        # Active Quizzes & Student Join Codes Showcase
+        # Active Quizzes & Student Join Codes Showcase + Search
+        quiz_hdr_row = ctk.CTkFrame(scroll, fg_color="transparent")
+        quiz_hdr_row.pack(fill="x", pady=(10, 8))
+
         ctk.CTkLabel(
-            scroll,
+            quiz_hdr_row,
             text="Active Quizzes & Student Join Codes:",
             font=self.scaled_font(16, weight="bold"),
             text_color=c["text_primary"]
-        ).pack(anchor="w", pady=(10, 8))
+        ).pack(side="left")
+
+        ex_quiz_search = ctk.CTkEntry(
+            quiz_hdr_row,
+            placeholder_text="🔍 Filter quizzes by title, category, or code...",
+            width=290,
+            height=34,
+            font=self.scaled_font(11),
+            fg_color=c["bg_card"],
+            text_color=c["text_primary"],
+            border_color=c["card_border"]
+        )
+        ex_quiz_search.pack(side="right")
 
         all_quizzes = self.db.get_all_quizzes()
         quiz_grid = ctk.CTkFrame(scroll, fg_color="transparent")
         quiz_grid.pack(fill="x", pady=(0, 20))
 
-        for q in all_quizzes:
-            q_card = ctk.CTkFrame(quiz_grid, fg_color=c["bg_card"], corner_radius=10, border_width=c["border_width"], border_color=c["card_border"])
-            q_card.pack(fill="x", pady=4)
+        def render_examiner_quiz_cards():
+            for w in quiz_grid.winfo_children():
+                w.destroy()
 
-            q_row = ctk.CTkFrame(q_card, fg_color="transparent")
-            q_row.pack(fill="x", padx=16, pady=10)
+            q_query = ex_quiz_search.get().strip().lower()
+            visible_quizzes = [
+                qz for qz in all_quizzes
+                if not q_query
+                or q_query in qz.get("title", "").lower()
+                or q_query in qz.get("category", "").lower()
+                or q_query in qz.get("joinCode", "").lower()
+            ]
 
-            # Left: Title and metadata
-            q_left = ctk.CTkFrame(q_row, fg_color="transparent")
-            q_left.pack(side="left", fill="both", expand=True)
+            if not visible_quizzes:
+                ctk.CTkLabel(quiz_grid, text="No quizzes matched your filter.", font=self.scaled_font(12), text_color=c["text_secondary"]).pack(pady=16)
+                return
 
-            ctk.CTkLabel(q_left, text=q["title"], font=self.scaled_font(13, weight="bold"), text_color=c["text_primary"]).pack(anchor="w")
-            ctk.CTkLabel(
-                q_left,
-                text=f"📂 {q.get('category', 'General')}  •  ⏱️ {q.get('durationMinutes', 10)} Mins  •  📝 {len(q.get('questions', []))} Questions  •  🎯 Pass: {q.get('passingScore', 70)}%",
-                font=self.scaled_font(11),
-                text_color=c["text_secondary"]
-            ).pack(anchor="w", pady=(2, 0))
+            for q in visible_quizzes:
+                q_card = ctk.CTkFrame(quiz_grid, fg_color=c["bg_card"], corner_radius=10, border_width=c["border_width"], border_color=c["card_border"])
+                q_card.pack(fill="x", pady=4)
 
-            # Right: Code badge and copy button
-            code_str = q.get("joinCode") or "QZ-1001"
-            q_right = ctk.CTkFrame(q_row, fg_color="transparent")
-            q_right.pack(side="right")
+                q_row = ctk.CTkFrame(q_card, fg_color="transparent")
+                q_row.pack(fill="x", padx=16, pady=10)
 
-            code_badge = ctk.CTkFrame(q_right, fg_color=c["bg_card_secondary"], corner_radius=8, border_width=1, border_color=c["card_border"])
-            code_badge.pack(side="left", padx=(0, 10))
+                # Left: Title and metadata
+                q_left = ctk.CTkFrame(q_row, fg_color="transparent")
+                q_left.pack(side="left", fill="both", expand=True)
 
-            ctk.CTkLabel(
-                code_badge,
-                text=f"🔑 CODE: {code_str}",
-                font=self.scaled_font(12, weight="bold"),
-                text_color=c["accent_primary"],
-                padx=10,
-                pady=4
-            ).pack()
+                ctk.CTkLabel(q_left, text=q["title"], font=self.scaled_font(13, weight="bold"), text_color=c["text_primary"]).pack(anchor="w")
+                ctk.CTkLabel(
+                    q_left,
+                    text=f"📂 {q.get('category', 'General')}  •  ⏱️ {q.get('durationMinutes', 10)} Mins  •  📝 {len(q.get('questions', []))} Questions  •  🎯 Pass: {q.get('passingScore', 70)}%",
+                    font=self.scaled_font(11),
+                    text_color=c["text_secondary"]
+                ).pack(anchor="w", pady=(2, 0))
 
-            def make_copy_handler(cd=code_str, ttl=q["title"]):
-                def _cp():
-                    self.clipboard_clear()
-                    self.clipboard_append(cd)
-                    messagebox.showinfo("Join Code Copied", f"Join Code '{cd}' for '{ttl}' copied to clipboard!\n\nStudents can enter this code in the Candidate Arena to join.")
-                return _cp
+                # Right: Code badge and action buttons
+                code_str = q.get("joinCode") or "QZ-1001"
+                q_right = ctk.CTkFrame(q_row, fg_color="transparent")
+                q_right.pack(side="right")
 
-            ctk.CTkButton(
-                q_right,
-                text="📋 Copy Code",
-                width=90,
-                height=30,
-                font=self.scaled_font(11, weight="bold"),
-                fg_color=c["btn_neutral"],
-                hover_color=c["btn_neutral_hover"],
-                text_color=c["btn_neutral_text"],
-                command=make_copy_handler(code_str, q["title"])
-            ).pack(side="left", padx=(0, 8))
+                code_badge = ctk.CTkFrame(q_right, fg_color=c["bg_card_secondary"], corner_radius=8, border_width=1, border_color=c["card_border"])
+                code_badge.pack(side="left", padx=(0, 8))
 
-            ctk.CTkButton(
-                q_right,
-                text="📱 QR Code",
-                width=88,
-                height=30,
-                font=self.scaled_font(11, weight="bold"),
-                fg_color=c["btn_cyan"],
-                hover_color=c["btn_cyan_hover"],
-                text_color=c["btn_cyan_text"],
-                command=lambda quiz=q: self.open_qr_share_dialog(quiz)
-            ).pack(side="left", padx=(0, 6))
+                ctk.CTkLabel(
+                    code_badge,
+                    text=f"🔑 CODE: {code_str}",
+                    font=self.scaled_font(12, weight="bold"),
+                    text_color=c["accent_primary"],
+                    padx=10,
+                    pady=4
+                ).pack()
 
-            ctk.CTkButton(
-                q_right,
-                text="✏️ Edit",
-                width=68,
-                height=30,
-                font=self.scaled_font(11),
-                fg_color=c["btn_neutral"],
-                hover_color=c["btn_neutral_hover"],
-                text_color=c["btn_neutral_text"],
-                command=lambda quiz=q: self.open_quiz_editor_dialog(quiz)
-            ).pack(side="left", padx=(0, 6))
+                def make_copy_handler(cd=code_str, ttl=q["title"]):
+                    def _cp():
+                        self.clipboard_clear()
+                        self.clipboard_append(cd)
+                        messagebox.showinfo("Join Code Copied", f"Join Code '{cd}' for '{ttl}' copied to clipboard!\n\nStudents can enter this code in the Candidate Arena to join.")
+                    return _cp
 
-            ctk.CTkButton(
-                q_right,
-                text="💾 Export",
-                width=74,
-                height=30,
-                font=self.scaled_font(11),
-                fg_color=c["btn_neutral"],
-                hover_color=c["btn_neutral_hover"],
-                text_color=c["btn_neutral_text"],
-                command=lambda quiz=q: self.handle_export_quiz_json(quiz)
-            ).pack(side="left", padx=(0, 6))
+                ctk.CTkButton(
+                    q_right,
+                    text="📋 Copy",
+                    width=70,
+                    height=30,
+                    font=self.scaled_font(11, weight="bold"),
+                    fg_color=c["btn_neutral"],
+                    hover_color=c["btn_neutral_hover"],
+                    text_color=c["btn_neutral_text"],
+                    command=make_copy_handler(code_str, q["title"])
+                ).pack(side="left", padx=(0, 6))
 
-            ctk.CTkButton(
-                q_right,
-                text="🗑️ Delete",
-                width=74,
-                height=30,
-                font=self.scaled_font(11),
-                fg_color="#ef4444",
-                hover_color="#dc2626",
-                text_color="#ffffff",
-                command=lambda quiz=q: self.handle_delete_quiz(quiz)
-            ).pack(side="left")
+                ctk.CTkButton(
+                    q_right,
+                    text="📱 QR",
+                    width=66,
+                    height=30,
+                    font=self.scaled_font(11, weight="bold"),
+                    fg_color=c["btn_cyan"],
+                    hover_color=c["btn_cyan_hover"],
+                    text_color=c["btn_cyan_text"],
+                    command=lambda quiz=q: self.open_qr_share_dialog(quiz)
+                ).pack(side="left", padx=(0, 6))
+
+                ctk.CTkButton(
+                    q_right,
+                    text="✏️ Edit",
+                    width=66,
+                    height=30,
+                    font=self.scaled_font(11),
+                    fg_color=c["btn_neutral"],
+                    hover_color=c["btn_neutral_hover"],
+                    text_color=c["btn_neutral_text"],
+                    command=lambda quiz=q: self.open_quiz_editor_dialog(quiz)
+                ).pack(side="left", padx=(0, 6))
+
+                ctk.CTkButton(
+                    q_right,
+                    text="🖨️ Paper",
+                    width=72,
+                    height=30,
+                    font=self.scaled_font(11),
+                    fg_color=c["btn_neutral"],
+                    hover_color=c["btn_neutral_hover"],
+                    text_color=c["btn_neutral_text"],
+                    command=lambda quiz=q: self.handle_export_question_paper(quiz)
+                ).pack(side="left", padx=(0, 6))
+
+                ctk.CTkButton(
+                    q_right,
+                    text="💾 JSON",
+                    width=70,
+                    height=30,
+                    font=self.scaled_font(11),
+                    fg_color=c["btn_neutral"],
+                    hover_color=c["btn_neutral_hover"],
+                    text_color=c["btn_neutral_text"],
+                    command=lambda quiz=q: self.handle_export_quiz_json(quiz)
+                ).pack(side="left", padx=(0, 6))
+
+                ctk.CTkButton(
+                    q_right,
+                    text="🗑️",
+                    width=36,
+                    height=30,
+                    font=self.scaled_font(11),
+                    fg_color="#ef4444",
+                    hover_color="#dc2626",
+                    text_color="#ffffff",
+                    command=lambda quiz=q: self.handle_delete_quiz(quiz)
+                ).pack(side="left")
+
+        ex_quiz_search.bind("<KeyRelease>", lambda _: render_examiner_quiz_cards())
+        render_examiner_quiz_cards()
 
         # Class Gradebook & Submissions Table
         ctk.CTkLabel(
@@ -4085,6 +4169,151 @@ class OnlineQuizDesktopApp(ctk.CTk):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(quiz, f, indent=2)
         messagebox.showinfo("Exported", f"Quiz exported as JSON:\n\n{path}")
+
+    @staticmethod
+    def build_question_paper_html(quiz, include_key=True):
+        import html as _html
+        esc = lambda s: _html.escape(str(s or ""))
+        questions = quiz.get("questions", [])
+        q_blocks = []
+        for idx, q in enumerate(questions, start=1):
+            opts_html = "".join(
+                f'<li style="margin:4px 0;"><strong>{chr(65 + oi)}.</strong> {esc(opt)}</li>'
+                for oi, opt in enumerate(q.get("options", []))
+            )
+            code_html = f'<pre style="background:#f1f5f9;padding:10px;border-radius:6px;overflow-x:auto;">{esc(q["code"])}</pre>' if q.get("code") else ""
+            q_blocks.append(f'''
+                <div style="margin-bottom:18px; page-break-inside:avoid;">
+                  <div style="font-weight:700; margin-bottom:6px;">Q{idx}. {esc(q.get("text", ""))}</div>
+                  {code_html}
+                  <ul style="list-style:none; padding-left:14px; margin:6px 0;">{opts_html}</ul>
+                </div>
+            ''')
+
+        key_html = ""
+        if include_key:
+            key_items = []
+            for idx, q in enumerate(questions, start=1):
+                c_idx = int(q.get("correct", 0))
+                opts = q.get("options", [])
+                ans_txt = opts[c_idx] if 0 <= c_idx < len(opts) else ""
+                key_items.append(f'<li style="margin:4px 0;"><strong>Q{idx}: {chr(65 + c_idx)}</strong> — {esc(ans_txt)}</li>')
+            key_html = f'''
+                <div style="margin-top:30px; padding-top:16px; border-top:2px solid #cbd5e1;">
+                  <h2 style="font-size:16px; margin-bottom:10px;">Answer Key</h2>
+                  <ol style="padding-left:20px;">{"".join(key_items)}</ol>
+                </div>
+            '''
+
+        return f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{esc(quiz.get("title", "Quiz"))} — Question Paper</title>
+  <style>body {{ font-family: Arial, sans-serif; max-width: 820px; margin: 32px auto; padding: 0 20px; color: #0f172a; line-height: 1.5; }} @media print {{ .no-print {{ display: none; }} }}</style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom:16px;">
+    <button onclick="window.print()" style="padding:8px 14px; background:#4f46e5; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700;">🖨️ Print / Save PDF</button>
+  </div>
+  <h1 style="margin:0 0 6px;">{esc(quiz.get("title", "Quiz"))}</h1>
+  <div style="color:#475569; font-size:14px; margin-bottom:18px; border-bottom:2px solid #0f172a; padding-bottom:10px;">
+    Category: <strong>{esc(quiz.get("category", "General"))}</strong> &bull;
+    Join Code: <strong>{esc(quiz.get("joinCode", "QZ-1001"))}</strong> &bull;
+    Duration: <strong>{quiz.get("durationMinutes", 15)} mins</strong> &bull;
+    Total Questions: <strong>{len(questions)}</strong> &bull;
+    Pass: <strong>{quiz.get("passingScore", 70)}%</strong>
+  </div>
+  {"".join(q_blocks)}
+  {key_html}
+</body>
+</html>'''
+
+    def handle_export_question_paper(self, quiz):
+        include_key = messagebox.askyesno("Answer Key", "Include Answer Key at the end of the printable Question Paper?")
+        safe_title = "".join(ch if ch.isalnum() else "-" for ch in quiz.get("title", "quiz").lower()).strip("-")
+        path = filedialog.asksaveasfilename(
+            defaultextension=".html",
+            initialfile=f"{safe_title or 'quiz'}-question-paper.html",
+            filetypes=[("Printable HTML", "*.html")]
+        )
+        if not path:
+            return
+        html_doc = self.build_question_paper_html(quiz, include_key=include_key)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(html_doc)
+        messagebox.showinfo("Question Paper Saved", f"Printable Question Paper saved to:\n\n{path}\n\nOpen it in any browser to print or save as PDF.")
+
+    def open_leaderboard_history_dialog(self):
+        c = self.get_theme_colors()
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("🏆 Leaderboard & Attempt History")
+        dialog.geometry("760x540")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.configure(fg_color=c["bg_primary"])
+
+        container = ctk.CTkFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        container.pack(fill="both", expand=True, padx=20, pady=20)
+
+        tab_row = ctk.CTkFrame(container, fg_color="transparent")
+        tab_row.pack(fill="x", padx=16, pady=(16, 10))
+
+        body_scroll = ctk.CTkScrollableFrame(container, fg_color="transparent")
+        body_scroll.pack(fill="both", expand=True, padx=16, pady=(0, 14))
+
+        all_reports = self.db.get_teacher_reports()
+        state = {"tab": "leaderboard"}
+
+        def render_tab():
+            for w in body_scroll.winfo_children():
+                w.destroy()
+
+            btn_lb.configure(fg_color=c["btn_cyan"] if state["tab"] == "leaderboard" else c["btn_neutral"], text_color=c["btn_cyan_text"] if state["tab"] == "leaderboard" else c["btn_neutral_text"])
+            btn_hist.configure(fg_color=c["btn_cyan"] if state["tab"] == "history" else c["btn_neutral"], text_color=c["btn_cyan_text"] if state["tab"] == "history" else c["btn_neutral_text"])
+
+            if state["tab"] == "leaderboard":
+                ranked = sorted(all_reports, key=lambda r: (r.get("percentage", 0), r.get("score", 0)), reverse=True)[:15]
+                if not ranked:
+                    ctk.CTkLabel(body_scroll, text="No quiz submissions yet.", font=self.scaled_font(12), text_color=c["text_secondary"]).pack(pady=30)
+                    return
+                for idx, r in enumerate(ranked):
+                    medal = "🥇" if idx == 0 else ("🥈" if idx == 1 else ("🥉" if idx == 2 else f"#{idx + 1}"))
+                    row = ctk.CTkFrame(body_scroll, fg_color=c["bg_card_secondary"], corner_radius=8)
+                    row.pack(fill="x", pady=3)
+                    att_q = r.get("attemptedQuestions", r.get("totalQuestions", 0))
+                    ctk.CTkLabel(row, text=medal, width=42, font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(10, 4), pady=8)
+                    ctk.CTkLabel(row, text=r.get("studentName", "Candidate"), width=150, anchor="w", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=4)
+                    ctk.CTkLabel(row, text=r.get("quizTitle", "Quiz"), width=210, anchor="w", font=self.scaled_font(11), text_color=c["text_cyan"]).pack(side="left", padx=4)
+                    ctk.CTkLabel(row, text=f"Marks: {r.get('score', 0)}/{r.get('totalQuestions', 0)} | Att: {att_q}/{r.get('totalQuestions', 0)}", width=165, anchor="w", font=self.scaled_font(10), text_color=c["text_secondary"]).pack(side="left", padx=4)
+                    ctk.CTkLabel(row, text=f"{r.get('percentage', 0)}%", width=60, anchor="e", font=self.scaled_font(12, weight="bold"), text_color="#10b981" if r.get("passed") else "#ef4444").pack(side="right", padx=12)
+            else:
+                stu = (self.student_name or "").lower()
+                uname = (self.current_user.get("username", "") if self.current_user else "").lower()
+                mine = [r for r in all_reports if r.get("studentName", "").lower() in (stu, uname, "candidate")]
+                if not mine:
+                    ctk.CTkLabel(body_scroll, text="You haven't completed any quizzes yet.", font=self.scaled_font(12), text_color=c["text_secondary"]).pack(pady=30)
+                    return
+                for r in mine:
+                    row = ctk.CTkFrame(body_scroll, fg_color=c["bg_card_secondary"], corner_radius=8)
+                    row.pack(fill="x", pady=3)
+                    att_q = r.get("attemptedQuestions", r.get("totalQuestions", 0))
+                    ctk.CTkLabel(row, text=r.get("quizTitle", "Quiz"), width=220, anchor="w", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(10, 6), pady=8)
+                    ctk.CTkLabel(row, text=f"{r.get('score', 0)}/{r.get('totalQuestions', 0)} (Att {att_q})", width=120, anchor="w", font=self.scaled_font(10), text_color=c["text_cyan"]).pack(side="left", padx=4)
+                    ctk.CTkLabel(row, text=f"{r.get('percentage', 0)}% {'PASSED' if r.get('passed') else 'FAILED'}", width=110, anchor="w", font=self.scaled_font(10, weight="bold"), text_color="#10b981" if r.get("passed") else "#ef4444").pack(side="left", padx=4)
+                    ctk.CTkButton(row, text="📜 Cert", width=68, height=26, font=self.scaled_font(10, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=lambda rec=r: self.generate_certificate_png(rec["studentName"], rec["quizTitle"], rec["percentage"])).pack(side="right", padx=10, pady=5)
+
+        def switch_tab(t):
+            state["tab"] = t
+            render_tab()
+
+        btn_lb = ctk.CTkButton(tab_row, text="🏆 Top Leaderboard", height=32, font=self.scaled_font(11, weight="bold"), command=lambda: switch_tab("leaderboard"))
+        btn_lb.pack(side="left", padx=(0, 8))
+        btn_hist = ctk.CTkButton(tab_row, text="📊 My Attempt History", height=32, font=self.scaled_font(11, weight="bold"), command=lambda: switch_tab("history"))
+        btn_hist.pack(side="left")
+        ctk.CTkButton(tab_row, text="Close", width=80, height=32, font=self.scaled_font(11), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=dialog.destroy).pack(side="right")
+
+        render_tab()
 
     def handle_delete_quiz(self, quiz):
         if messagebox.askyesno("Delete Quiz", f"Are you sure you want to delete '{quiz['title']}'?\nThis action cannot be undone."):

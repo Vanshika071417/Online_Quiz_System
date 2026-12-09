@@ -46,14 +46,22 @@ class ExaminerStudio {
     const container = document.getElementById("examinerQuizList");
     if (!container) return;
 
-    const quizzes = quizStorage.getQuizzes();
+    const allQuizzes = quizStorage.getQuizzes();
+    const searchQuery = (document.getElementById("examinerQuizSearch")?.value || "").trim().toLowerCase();
+    const quizzes = searchQuery
+      ? allQuizzes.filter(q =>
+          (q.title || "").toLowerCase().includes(searchQuery) ||
+          (q.category || "").toLowerCase().includes(searchQuery) ||
+          (q.joinCode || "").toLowerCase().includes(searchQuery)
+        )
+      : allQuizzes;
     container.innerHTML = "";
 
     if (quizzes.length === 0) {
       container.innerHTML = `
         <div class="card" style="text-align:center; padding:3rem 1rem; grid-column:1/-1;">
-          <p style="color:var(--text-muted); margin-bottom:1rem;">No quizzes created yet.</p>
-          <button class="btn btn-primary" onclick="examinerStudio.openCreateQuizModal()">+ Create Your First Quiz</button>
+          <p style="color:var(--text-muted); margin-bottom:1rem;">${searchQuery ? 'No quizzes matched your search.' : 'No quizzes created yet.'}</p>
+          ${searchQuery ? '' : `<button class="btn btn-primary" onclick="examinerStudio.openCreateQuizModal()">+ Create Your First Quiz</button>`}
         </div>
       `;
       return;
@@ -81,6 +89,7 @@ class ExaminerStudio {
           <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${code}'); window.showToast('Copied Join Code: ${code} for students!', 'success')">📋 Copy Code</button>
           <button class="btn btn-cyan btn-sm" onclick="examinerStudio.openQrShareModal('${quiz.id}')">📱 QR Code</button>
           <button class="btn btn-secondary btn-sm" onclick="examinerStudio.editQuiz('${quiz.id}')">✏️ Edit</button>
+          <button class="btn btn-secondary btn-sm" onclick="examinerStudio.exportQuestionPaper('${quiz.id}')">🖨️ Paper</button>
           <button class="btn btn-secondary btn-sm" onclick="examinerStudio.exportQuiz('${quiz.id}')">💾 Export</button>
           <button class="btn btn-danger btn-sm" onclick="examinerStudio.deleteQuiz('${quiz.id}')">🗑️ Delete</button>
         </div>
@@ -301,6 +310,81 @@ class ExaminerStudio {
     a.click();
     URL.revokeObjectURL(url);
     window.showToast?.("Quiz exported as JSON", "success");
+  }
+
+  buildQuestionPaperHtml(quiz, includeAnswerKey = true) {
+    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
+    const qBlocks = questions.map((q, idx) => {
+      const opts = (q.options || []).map((opt, oi) =>
+        `<li style="margin:4px 0;"><strong>${String.fromCharCode(65 + oi)}.</strong> ${this.escapeHtml(opt)}</li>`
+      ).join("");
+      const codeHtml = q.code ? `<pre style="background:#f1f5f9;padding:10px;border-radius:6px;overflow-x:auto;">${this.escapeHtml(q.code)}</pre>` : "";
+      return `
+        <div style="margin-bottom:18px; page-break-inside:avoid;">
+          <div style="font-weight:700; margin-bottom:6px;">Q${idx + 1}. ${this.escapeHtml(q.text)}</div>
+          ${codeHtml}
+          <ul style="list-style:none; padding-left:14px; margin:6px 0;">${opts}</ul>
+        </div>
+      `;
+    }).join("");
+
+    const keySection = includeAnswerKey ? `
+      <div style="margin-top:30px; padding-top:16px; border-top:2px solid #cbd5e1; page-break-before:auto;">
+        <h2 style="font-size:16px; margin-bottom:10px;">Answer Key</h2>
+        <ol style="padding-left:20px;">
+          ${questions.map((q, idx) => {
+            const letter = String.fromCharCode(65 + (q.correct || 0));
+            const ansText = (q.options && q.options[q.correct]) ? q.options[q.correct] : "";
+            return `<li style="margin:4px 0;"><strong>Q${idx + 1}: ${letter}</strong> — ${this.escapeHtml(ansText)}</li>`;
+          }).join("")}
+        </ol>
+      </div>
+    ` : "";
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${this.escapeHtml(quiz.title)} — Question Paper</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 820px; margin: 32px auto; padding: 0 20px; color: #0f172a; line-height: 1.5; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom:16px;">
+    <button onclick="window.print()" style="padding:8px 14px; background:#4f46e5; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700;">🖨️ Print / Save PDF</button>
+  </div>
+  <h1 style="margin:0 0 6px;">${this.escapeHtml(quiz.title)}</h1>
+  <div style="color:#475569; font-size:14px; margin-bottom:18px; border-bottom:2px solid #0f172a; padding-bottom:10px;">
+    Category: <strong>${this.escapeHtml(quiz.category || "General")}</strong> &bull;
+    Join Code: <strong>${this.escapeHtml(quiz.joinCode || "QZ-1001")}</strong> &bull;
+    Duration: <strong>${quiz.durationMinutes || 15} mins</strong> &bull;
+    Total Questions: <strong>${questions.length}</strong> &bull;
+    Pass: <strong>${quiz.passingScore || 70}%</strong>
+  </div>
+  ${qBlocks}
+  ${keySection}
+</body>
+</html>`;
+  }
+
+  exportQuestionPaper(quizId) {
+    const quizzes = quizStorage.getQuizzes();
+    const quiz = quizzes.find(q => q.id === quizId);
+    if (!quiz) return;
+    const includeKey = confirm("Include Answer Key at the end of the printable Question Paper?");
+    const html = this.buildQuestionPaperHtml(quiz, includeKey);
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(quiz.title || "quiz").toLowerCase().replace(/[^a-z0-9]/g, "-")}-question-paper.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    window.showToast?.("Printable Question Paper HTML downloaded!", "success");
   }
 
   importQuiz(file) {
