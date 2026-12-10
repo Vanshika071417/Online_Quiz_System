@@ -17,11 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   
   <!-- Styles -->
-  <link rel="stylesheet" href="./assets/css/variables.css?v=4.7">
-  <link rel="stylesheet" href="./assets/css/main.css?v=4.7">
-  <link rel="stylesheet" href="./assets/css/components.css?v=4.7">
-  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.7">
-  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.7">
+  <link rel="stylesheet" href="./assets/css/variables.css?v=4.8">
+  <link rel="stylesheet" href="./assets/css/main.css?v=4.8">
+  <link rel="stylesheet" href="./assets/css/components.css?v=4.8">
+  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.8">
+  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.8">
 </head>
 <body>
 
@@ -576,6 +576,22 @@
           <div class="form-group">
             <label class="form-label">Passing Score (%)</label>
             <input type="number" id="builderPassing" class="form-input" value="70" min="1" max="100">
+          </div>
+        </div>
+        <div style="margin-top: 0.75rem; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-md); background: var(--bg-card-secondary, rgba(148,163,184,0.08)); border: 1px solid var(--border-subtle);">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.65rem;">
+            <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-main);">⏰ Optional Live Schedule <span style="font-weight: 400; color: var(--text-muted);">(Leave blank for Always Live)</span></span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="examinerStudio.clearScheduleInputs()">✕ Clear Schedule</button>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 0.8rem;">Go Live At (Optional)</label>
+              <input type="datetime-local" id="builderLiveFrom" class="form-input">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 0.8rem;">End At (Optional)</label>
+              <input type="datetime-local" id="builderLiveUntil" class="form-input">
+            </div>
           </div>
         </div>
         <div class="form-group" style="margin-bottom: 0;">
@@ -1274,6 +1290,16 @@
               <option value="3">Option D</option>
             </select>
           </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-bottom: 0.75rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 0.78rem;">Go Live At (Optional)</label>
+              <input type="datetime-local" id="gqQuickLiveFrom" class="form-input">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 0.78rem;">End At (Optional)</label>
+              <input type="datetime-local" id="gqQuickLiveUntil" class="form-input">
+            </div>
+          </div>
         </div>
 
         <div id="groupQuizPanel-ai" style="display: none;">
@@ -1394,14 +1420,14 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="./assets/js/quiz-data.js?v=4.7"></script>
-  <script src="./assets/js/firebase-config.js?v=4.7"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.7"></script>
-  <script src="./assets/js/examiner.js?v=4.7"></script>
-  <script src="./assets/js/certificates.js?v=4.7"></script>
-  <script src="./assets/js/auth.js?v=4.7"></script>
-  <script src="./assets/js/groups.js?v=4.7"></script>
-  <script src="./assets/js/admin.js?v=4.7"></script>
-  <script src="./assets/js/app.js?v=4.7"></script>
+  <script src="./assets/js/quiz-data.js?v=4.8"></script>
+  <script src="./assets/js/firebase-config.js?v=4.8"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.8"></script>
+  <script src="./assets/js/examiner.js?v=4.8"></script>
+  <script src="./assets/js/certificates.js?v=4.8"></script>
+  <script src="./assets/js/auth.js?v=4.8"></script>
+  <script src="./assets/js/groups.js?v=4.8"></script>
+  <script src="./assets/js/admin.js?v=4.8"></script>
+  <script src="./assets/js/app.js?v=4.8"></script>
 </body>
 </html>

@@ -46,6 +46,8 @@ def init_db():
             passing_score INTEGER,
             tags TEXT,
             questions_json TEXT NOT NULL,
+            live_from TEXT DEFAULT '',
+            live_until TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -75,6 +77,10 @@ def init_db():
         cursor.execute("ALTER TABLE quizzes ADD COLUMN join_code TEXT DEFAULT 'QZ-1001'")
     if "teacher_name" not in quiz_cols:
         cursor.execute("ALTER TABLE quizzes ADD COLUMN teacher_name TEXT DEFAULT 'Prof. Alan Turing'")
+    if "live_from" not in quiz_cols:
+        cursor.execute("ALTER TABLE quizzes ADD COLUMN live_from TEXT DEFAULT ''")
+    if "live_until" not in quiz_cols:
+        cursor.execute("ALTER TABLE quizzes ADD COLUMN live_until TEXT DEFAULT ''")
     cursor.execute("UPDATE quizzes SET join_code = 'QZ-1001' WHERE join_code IS NULL OR join_code = ''")
 
     cursor.execute("PRAGMA table_info(attempts)")
@@ -272,6 +278,35 @@ class QuestionSchema(BaseModel):
     correct: int
     explanation: Optional[str] = ""
 
+def parse_schedule_dt(value: Optional[str]) -> Optional[datetime.datetime]:
+    """Parses optional YYYY-MM-DDTHH:MM or YYYY-MM-DD HH:MM schedule strings into naive local datetime."""
+    if not value or not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if not raw:
+        return None
+    normalized = raw.replace(" ", "T")
+    for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.datetime.strptime(normalized[:19], fmt)
+        except ValueError:
+            continue
+    try:
+        dt = datetime.datetime.fromisoformat(normalized.replace("Z", ""))
+        return dt.replace(tzinfo=None)
+    except ValueError:
+        return None
+
+def validate_and_check_schedule(live_from: Optional[str], live_until: Optional[str], grace_seconds: int = 0) -> Dict[str, Any]:
+    start_dt = parse_schedule_dt(live_from)
+    end_dt = parse_schedule_dt(live_until)
+    now = datetime.datetime.now()
+    if start_dt and now < start_dt:
+        return {"can_start": False, "state": "upcoming", "reason": f"Quiz is scheduled to go live at {start_dt.strftime('%Y-%m-%d %H:%M')}."}
+    if end_dt and now > (end_dt + datetime.timedelta(seconds=grace_seconds)):
+        return {"can_start": False, "state": "ended", "reason": f"Quiz ended at {end_dt.strftime('%Y-%m-%d %H:%M')}."}
+    return {"can_start": True, "state": "live" if (start_dt or end_dt) else "always", "reason": ""}
+
 class QuizCreateSchema(BaseModel):
     id: Optional[str] = None
     joinCode: Optional[str] = None
@@ -282,6 +317,8 @@ class QuizCreateSchema(BaseModel):
     durationMinutes: int = 10
     passingScore: int = 70
     tags: List[str] = []
+    liveFrom: Optional[str] = ""
+    liveUntil: Optional[str] = ""
     questions: List[QuestionSchema]
 
 class SubmitAnswersSchema(BaseModel):
@@ -436,6 +473,7 @@ def get_all_quizzes():
     rows = cursor.fetchall()
     quizzes = []
     for r in rows:
+        keys = r.keys()
         quizzes.append({
             "id": r["id"],
             "joinCode": r["join_code"],
@@ -446,6 +484,8 @@ def get_all_quizzes():
             "durationMinutes": r["duration_minutes"],
             "passingScore": r["passing_score"],
             "tags": json.loads(r["tags"] or "[]"),
+            "liveFrom": r["live_from"] if "live_from" in keys and r["live_from"] else "",
+            "liveUntil": r["live_until"] if "live_until" in keys and r["live_until"] else "",
             "questions": json.loads(r["questions_json"]),
             "createdAt": r["created_at"]
         })
@@ -463,6 +503,7 @@ def get_quiz_by_join_code(code: str):
     conn.close()
     if not r:
         raise HTTPException(status_code=404, detail=f"No quiz found with code '{code}'")
+    keys = r.keys()
     return {
         "id": r["id"],
         "joinCode": r["join_code"],
@@ -473,6 +514,8 @@ def get_quiz_by_join_code(code: str):
         "durationMinutes": r["duration_minutes"],
         "passingScore": r["passing_score"],
         "tags": json.loads(r["tags"] or "[]"),
+        "liveFrom": r["live_from"] if "live_from" in keys and r["live_from"] else "",
+        "liveUntil": r["live_until"] if "live_until" in keys and r["live_until"] else "",
         "questions": json.loads(r["questions_json"])
     }
 
@@ -503,12 +546,18 @@ def get_quiz_qr_code(code: str, student: Optional[str] = None, base_url: Optiona
 def save_or_update_quiz(quiz: QuizCreateSchema):
     quiz_id = quiz.id or f"quiz-{int(datetime.datetime.now().timestamp() * 1000)}"
     join_code = quiz.joinCode or f"QZ-{random.randint(1000, 9999)}"
+    live_from = (quiz.liveFrom or "").strip()
+    live_until = (quiz.liveUntil or "").strip()
+    start_dt = parse_schedule_dt(live_from)
+    end_dt = parse_schedule_dt(live_until)
+    if start_dt and end_dt and end_dt <= start_dt:
+        raise HTTPException(status_code=400, detail="End time must be after Go Live time.")
     
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT INTO quizzes (id, join_code, teacher_name, title, category, description, duration_minutes, passing_score, tags, questions_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO quizzes (id, join_code, teacher_name, title, category, description, duration_minutes, passing_score, tags, live_from, live_until, questions_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             category = excluded.category,
@@ -516,6 +565,8 @@ def save_or_update_quiz(quiz: QuizCreateSchema):
             duration_minutes = excluded.duration_minutes,
             passing_score = excluded.passing_score,
             tags = excluded.tags,
+            live_from = excluded.live_from,
+            live_until = excluded.live_until,
             questions_json = excluded.questions_json
     """, (
         quiz_id,
@@ -527,6 +578,8 @@ def save_or_update_quiz(quiz: QuizCreateSchema):
         quiz.durationMinutes,
         quiz.passingScore,
         json.dumps(quiz.tags),
+        live_from,
+        live_until,
         json.dumps([q.model_dump() for q in quiz.questions])
     ))
     conn.commit()
@@ -543,6 +596,16 @@ def submit_quiz_attempt(quiz_id: str, payload: SubmitAnswersSchema):
     if not quiz_row:
         conn.close()
         raise HTTPException(status_code=404, detail="Quiz not found")
+
+    q_keys = quiz_row.keys()
+    sched = validate_and_check_schedule(
+        quiz_row["live_from"] if "live_from" in q_keys else "",
+        quiz_row["live_until"] if "live_until" in q_keys else "",
+        grace_seconds=30
+    )
+    if not sched["can_start"]:
+        conn.close()
+        raise HTTPException(status_code=403, detail=sched["reason"])
 
     questions = json.loads(quiz_row["questions_json"])
     total_questions = len(questions)

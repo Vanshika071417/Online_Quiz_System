@@ -71,10 +71,20 @@ class ExaminerStudio {
       const card = document.createElement("div");
       card.className = "card quiz-admin-card";
       const code = quiz.joinCode || "QZ-1001";
+      const sched = window.getQuizScheduleStatus
+        ? window.getQuizScheduleStatus(quiz)
+        : { state: "always", badge: "", badgeClass: "", detail: "" };
+      const schedBadgeHtml = sched.state !== "always"
+        ? `<span class="badge ${sched.badgeClass}">${sched.badge}</span>`
+        : "";
+      const schedInfoHtml = sched.state !== "always"
+        ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.45rem; font-weight:600;">📅 ${this.escapeHtml(sched.detail)}</div>`
+        : "";
       card.innerHTML = `
         <div>
           <div class="quiz-card-head">
             <span class="badge badge-cyan">${quiz.category || 'General'}</span>
+            ${schedBadgeHtml}
             <span class="badge badge-indigo" style="cursor:pointer;" onclick="navigator.clipboard.writeText('${code}'); window.showToast('Copied Code: ${code} to clipboard!', 'success')" title="Click to Copy Join Code">🔑 CODE: ${code} 📋</span>
           </div>
           <h3 style="font-size:1.15rem; margin-bottom:0.4rem; color:var(--text-main);">${quiz.title}</h3>
@@ -84,6 +94,7 @@ class ExaminerStudio {
             <span>❓ ${quiz.questions.length} Questions</span>
             <span>🎯 Pass: ${quiz.passingScore}%</span>
           </div>
+          ${schedInfoHtml}
         </div>
         <div class="quiz-card-actions">
           <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${code}'); window.showToast('Copied Join Code: ${code} for students!', 'success')">📋 Copy Code</button>
@@ -118,6 +129,8 @@ class ExaminerStudio {
       description: "",
       durationMinutes: 15,
       passingScore: 70,
+      liveFrom: "",
+      liveUntil: "",
       tags: [],
       questions: [
         {
@@ -156,6 +169,14 @@ class ExaminerStudio {
     document.getElementById("builderDuration").value = quiz.durationMinutes || 15;
     document.getElementById("builderPassing").value = quiz.passingScore || 70;
     document.getElementById("builderDescription").value = quiz.description || "";
+    const liveFromEl = document.getElementById("builderLiveFrom");
+    const liveUntilEl = document.getElementById("builderLiveUntil");
+    if (liveFromEl) {
+      liveFromEl.value = quiz.liveFrom ? String(quiz.liveFrom).trim().replace(" ", "T").slice(0, 16) : "";
+    }
+    if (liveUntilEl) {
+      liveUntilEl.value = quiz.liveUntil ? String(quiz.liveUntil).trim().replace(" ", "T").slice(0, 16) : "";
+    }
 
     this.renderBuilderQuestionList();
     this.renderCurrentBuilderQuestion();
@@ -257,9 +278,28 @@ class ExaminerStudio {
     this.renderCurrentBuilderQuestion();
   }
 
+  clearScheduleInputs() {
+    const lf = document.getElementById("builderLiveFrom");
+    const lu = document.getElementById("builderLiveUntil");
+    if (lf) lf.value = "";
+    if (lu) lu.value = "";
+    window.showToast?.("Quiz schedule cleared (Always Live).", "info");
+  }
+
   saveFullQuiz() {
     if (!this.currentEditingQuiz) return;
     this.saveCurrentQuestionForm();
+
+    const liveFrom = (document.getElementById("builderLiveFrom")?.value || "").trim();
+    const liveUntil = (document.getElementById("builderLiveUntil")?.value || "").trim();
+    if (liveFrom && liveUntil) {
+      const startMs = new Date(liveFrom.replace(" ", "T")).getTime();
+      const endMs = new Date(liveUntil.replace(" ", "T")).getTime();
+      if (!isNaN(startMs) && !isNaN(endMs) && endMs <= startMs) {
+        window.showToast?.("End At time must be strictly after Go Live At time.", "danger");
+        return;
+      }
+    }
 
     const title = document.getElementById("builderQuizTitle").value.trim() || "Untitled Quiz";
     const joinCodeInput = document.getElementById("builderJoinCode");
@@ -272,6 +312,8 @@ class ExaminerStudio {
     this.currentEditingQuiz.durationMinutes = parseInt(document.getElementById("builderDuration").value, 10) || 10;
     this.currentEditingQuiz.passingScore = parseInt(document.getElementById("builderPassing").value, 10) || 60;
     this.currentEditingQuiz.description = document.getElementById("builderDescription").value.trim();
+    this.currentEditingQuiz.liveFrom = liveFrom;
+    this.currentEditingQuiz.liveUntil = liveUntil;
 
     quizStorage.saveQuiz(this.currentEditingQuiz);
 

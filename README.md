@@ -33,7 +33,8 @@ Both the **Web PWA** ([index.html](index.html) + [assets/js/](assets/js/)) and t
 | **Student Lobby** | Search quizzes, Leaderboard & Attempt History, join via 6-char code or QR deep-link | Search quizzes, Leaderboard & Attempt History, join via 6-char code or pasted QR URL |
 | **Live Exam & Anti-Cheat** | Timed exam, shuffle toggle, live progress bar, hotkeys, palette, review flags, blur tracking | Timed exam, shuffle toggle, live progress bar, hotkeys, palette, review flags, focus tracking |
 | **Result Scorecard** | Score, Attempted count, Violations, Certificate, Answer Review | Score, Attempted count, Violations, Certificate PNG, Answer Review |
-| **Quiz Studio CRUD** | Quiz search filter, Multi-question Create/Edit/Delete, Printable Question Paper, JSON Import/Export | Quiz search filter, Multi-question Create/Edit/Delete, Printable Question Paper, JSON Import/Export |
+| **Quiz Studio CRUD** | Quiz search filter, Multi-question Create/Edit/Delete, Optional Live/End Schedule (`liveFrom` / `liveUntil`), Printable Question Paper, JSON Import/Export | Quiz search filter, Multi-question Create/Edit/Delete, Optional Live/End Schedule (`liveFrom` / `liveUntil`), Printable Question Paper, JSON Import/Export |
+| **Timed Quiz Scheduling** | Optional Go Live At & End At windows (`🕒 Upcoming` / `🟢 Live Now` / `⛔ Ended`), auto-enforced start & auto-submit timer cap | Optional Go Live At & End At windows (`🕒 Upcoming` / `🟢 Live Now` / `⛔ Ended`), auto-enforced start & auto-submit timer cap |
 | **AI Quiz Generator** | Topic, Difficulty & Count (`3`/`5`/`8`) with offline fallback | Topic, Difficulty & Count (`3`/`5`/`8`) with offline fallback |
 | **QR Code Sharing** | Scannable QR modal (optional student name), copy link, PNG download | Scannable QR dialog (optional student name), copy link, PNG save |
 | **Teacher Gradebook** | Marks Scored, Attempted, Question Breakdown modal, CSV & JSON Backup | Marks Scored, Attempted, Question Breakdown dialog, CSV & DB Snapshot |
@@ -57,6 +58,7 @@ Both the **Web PWA** ([index.html](index.html) + [assets/js/](assets/js/)) and t
   6. **QR Code Quiz Sharing & Auto-Join:** Teachers can generate and download scannable QR codes per quiz (with optional student assignment `?code=QZ-XXXX&student=<Name>`) on both Web and Desktop (`GET /api/quizzes/code/{code}/qr`).
   7. **Detailed Teacher Gradebook:** Tracks and displays **Marks Scored**, **Questions Attempted**, **Wrong / Skipped** counts, and a **Question-by-Question Breakdown** modal (`attempted_questions`, `answers_json`), plus expanded CSV exports.
   8. **Consistent Quiz Terminology:** Unified `Quiz` labeling across search bars, filters, modals, and gradebook tables on Web and Desktop.
+  9. **Optional Quiz Live/End Scheduling:** Teachers can optionally configure Go Live At (`liveFrom`) and End At (`liveUntil`) timestamps in Quiz Studio or Group Quick-Create; blank leaves the quiz always live, while scheduled quizzes enforce availability (`🕒 Upcoming`, `🟢 Live Now`, `⛔ Ended`) and cap exam timers to the closing timestamp across Web & Desktop.
 
 ---
 

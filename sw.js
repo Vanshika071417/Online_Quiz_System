@@ -1,5 +1,5 @@
 // Progressive Web App Service Worker
-const CACHE_NAME = 'quiz-system-cache-v11-groups-ids';
+const CACHE_NAME = 'quiz-system-cache-v12-quiz-schedule';
 const ASSETS = [
   './',
   './index.html',

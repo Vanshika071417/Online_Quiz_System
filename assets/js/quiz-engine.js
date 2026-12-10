@@ -109,7 +109,18 @@ class QuizEngine {
     this.answers = {};
     this.reviewFlags = {};
     this.cheatViolations = 0;
-    this.timeLeftSeconds = quiz.durationMinutes * 60;
+    let durationSec = quiz.durationMinutes * 60;
+    if (quiz.liveUntil) {
+      const endMs = new Date(String(quiz.liveUntil).trim().replace(" ", "T")).getTime();
+      if (!isNaN(endMs)) {
+        const remainingSec = Math.floor((endMs - Date.now()) / 1000);
+        if (remainingSec < durationSec) {
+          durationSec = Math.max(1, remainingSec);
+          window.showToast?.(`⏰ Scheduled end time reached soon — timer capped to remaining window.`, "info");
+        }
+      }
+    }
+    this.timeLeftSeconds = durationSec;
     this.startTime = new Date().toISOString();
     this.isExamActive = true;
 

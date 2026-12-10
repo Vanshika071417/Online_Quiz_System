@@ -262,6 +262,62 @@ window.showToast = function(message, type = "info") {
   }, 4000);
 };
 
+// Format & Evaluate Optional Quiz Live/End Schedule
+window.formatScheduleTime = function(val) {
+  if (!val) return "";
+  const d = new Date(String(val).trim().replace(" ", "T"));
+  if (isNaN(d.getTime())) return String(val);
+  return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+};
+
+window.getQuizScheduleStatus = function(quiz) {
+  const rawFrom = (quiz?.liveFrom || "").trim();
+  const rawUntil = (quiz?.liveUntil || "").trim();
+  const startDt = rawFrom ? new Date(rawFrom.replace(" ", "T")) : null;
+  const endDt = rawUntil ? new Date(rawUntil.replace(" ", "T")) : null;
+  const startMs = startDt && !isNaN(startDt.getTime()) ? startDt.getTime() : null;
+  const endMs = endDt && !isNaN(endDt.getTime()) ? endDt.getTime() : null;
+
+  if (!startMs && !endMs) {
+    return { state: "always", canStart: true, badge: "", badgeClass: "", detail: "Always Live", startMs: null, endMs: null };
+  }
+  const nowMs = Date.now();
+  if (startMs && nowMs < startMs) {
+    return {
+      state: "upcoming",
+      canStart: false,
+      badge: "🕒 Upcoming",
+      badgeClass: "badge-warning",
+      detail: `Opens ${window.formatScheduleTime(rawFrom)}`,
+      startMs,
+      endMs
+    };
+  }
+  if (endMs && nowMs > endMs) {
+    return {
+      state: "ended",
+      canStart: false,
+      badge: "⛔ Ended",
+      badgeClass: "badge-danger",
+      detail: `Closed ${window.formatScheduleTime(rawUntil)}`,
+      startMs,
+      endMs
+    };
+  }
+  const detail = endMs
+    ? `Ends ${window.formatScheduleTime(rawUntil)}`
+    : `Live since ${window.formatScheduleTime(rawFrom)}`;
+  return {
+    state: "live",
+    canStart: true,
+    badge: "🟢 Live Now",
+    badgeClass: "badge-success",
+    detail,
+    startMs,
+    endMs
+  };
+};
+
 // Render Student Quiz Cards
 function renderStudentCatalog() {
   const container = document.getElementById("studentQuizCatalog");
@@ -271,12 +327,24 @@ function renderStudentCatalog() {
   container.innerHTML = "";
 
   quizzes.forEach(quiz => {
+    const sched = window.getQuizScheduleStatus(quiz);
+    const schedBadgeHtml = sched.state !== "always"
+      ? `<span class="badge ${sched.badgeClass}">${sched.badge}</span>`
+      : "";
+    const schedDetailHtml = sched.state !== "always"
+      ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.55rem; font-weight:600;">📅 ${sched.detail}</div>`
+      : "";
+    const btnHtml = sched.canStart
+      ? `<button class="btn btn-cyan" onclick="openStartExamModal('${quiz.id}')">Start Quiz ⚡</button>`
+      : `<button class="btn btn-secondary" disabled style="opacity:0.65; cursor:not-allowed;">${sched.state === "upcoming" ? `🕒 ${sched.detail}` : "⛔ Quiz Ended"}</button>`;
+
     const card = document.createElement("div");
     card.className = "card card-interactive quiz-card";
     card.innerHTML = `
       <div>
         <div class="quiz-card-tags">
           <span class="badge badge-cyan">${quiz.category || 'Engineering'}</span>
+          ${schedBadgeHtml}
           ${(quiz.tags || []).slice(0, 2).map(t => `<span class="badge badge-indigo">${t}</span>`).join('')}
         </div>
         <h3 class="quiz-card-title">${quiz.title}</h3>
@@ -286,8 +354,9 @@ function renderStudentCatalog() {
           <div class="info-chip"><span>⏱️</span> ${quiz.durationMinutes} Minutes</div>
           <div class="info-chip"><span>🎯</span> Pass: ${quiz.passingScore}%</div>
         </div>
+        ${schedDetailHtml}
       </div>
-      <button class="btn btn-cyan" onclick="openStartExamModal('${quiz.id}')">Start Quiz ⚡</button>
+      ${btnHtml}
     `;
     container.appendChild(card);
   });
@@ -301,6 +370,17 @@ window.openStartExamModal = function(quizId) {
   const quizzes = quizStorage.getQuizzes();
   const quiz = quizzes.find(q => q.id === quizId);
   if (!quiz) return;
+
+  const sched = window.getQuizScheduleStatus(quiz);
+  if (!sched.canStart) {
+    window.showToast(
+      sched.state === "upcoming"
+        ? `This quiz is not live yet (${sched.detail}).`
+        : `This quiz has ended (${sched.detail}).`,
+      "warning"
+    );
+    return;
+  }
 
   document.getElementById("startModalQuizTitle").textContent = quiz.title;
   document.getElementById("startModalDuration").textContent = `${quiz.durationMinutes} mins`;
@@ -320,15 +400,27 @@ window.confirmAndBeginExam = function() {
   const name = nameInput.value.trim() || "Candidate";
   const fullscreenCheck = document.getElementById("fullscreenCheckbox");
 
+  const quizzes = quizStorage.getQuizzes();
+  const found = quizzes.find(q => q.id === pendingExamQuizId);
+  if (!found) return;
+
+  const sched = window.getQuizScheduleStatus(found);
+  if (!sched.canStart) {
+    closeStartExamModal();
+    window.showToast(
+      sched.state === "upcoming"
+        ? `Quiz is not live yet (${sched.detail}).`
+        : `Quiz window has closed (${sched.detail}).`,
+      "warning"
+    );
+    return;
+  }
+
   if (fullscreenCheck && fullscreenCheck.checked) {
     if (document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(() => {});
     }
   }
-
-  const quizzes = quizStorage.getQuizzes();
-  const found = quizzes.find(q => q.id === pendingExamQuizId);
-  if (!found) return;
 
   const quiz = JSON.parse(JSON.stringify(found));
   const shuffleCheck = document.getElementById("shuffleQuestionsCheckbox");
@@ -530,6 +622,16 @@ window.joinByCodeWeb = async function() {
   }
 
   if (found) {
+    const sched = window.getQuizScheduleStatus(found);
+    if (!sched.canStart) {
+      window.showToast(
+        sched.state === "upcoming"
+          ? `"${found.title}" is not live yet (${sched.detail}).`
+          : `"${found.title}" has already ended (${sched.detail}).`,
+        "warning"
+      );
+      return;
+    }
     window.showToast(`Found Quiz: "${found.title}"`, "success");
     openStartExamModal(found.id);
   } else {

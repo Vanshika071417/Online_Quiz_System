@@ -305,6 +305,25 @@
 
       if (m.msgType === "quiz") {
         const meta = m.meta || {};
+        const storedQuiz = quizStorage.getQuizzes().find(
+          q => q.id === m.quizId || (m.quizJoinCode && (q.joinCode || "").toUpperCase() === m.quizJoinCode.toUpperCase())
+        );
+        const schedTarget = {
+          liveFrom: storedQuiz?.liveFrom || meta.liveFrom || "",
+          liveUntil: storedQuiz?.liveUntil || meta.liveUntil || ""
+        };
+        const sched = window.getQuizScheduleStatus
+          ? window.getQuizScheduleStatus(schedTarget)
+          : { state: "always", canStart: true, badge: "", badgeClass: "", detail: "" };
+        const schedBadge = sched.state !== "always"
+          ? `<span class="badge ${sched.badgeClass}">${sched.badge}</span>`
+          : "";
+        const schedLine = sched.state !== "always"
+          ? `<div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.2rem; font-weight:600;">📅 ${escapeHtml(sched.detail)}</div>`
+          : "";
+        const startBtnHtml = sched.canStart
+          ? `<button type="button" class="btn btn-cyan btn-sm" onclick="groupsManager.startQuizFromGroup('${escapeHtml(m.quizId || "")}', '${escapeHtml(m.quizJoinCode || "")}')" style="white-space:nowrap;">Start Quiz ⚡</button>`
+          : `<button type="button" class="btn btn-secondary btn-sm" disabled style="white-space:nowrap; opacity:0.65; cursor:not-allowed;">${sched.state === "upcoming" ? "🕒 Upcoming" : "⛔ Ended"}</button>`;
         bodyHtml = `
           ${m.content ? `<div style="color:var(--text-muted); font-size:0.85rem; margin-bottom:0.5rem;">${escapeHtml(m.content)}</div>` : ""}
           <div class="group-quiz-card">
@@ -312,15 +331,15 @@
               <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap; margin-bottom:0.35rem;">
                 <span class="badge badge-indigo">📝 IN-CHAT QUIZ</span>
                 <span class="badge badge-cyan">CODE: ${escapeHtml(m.quizJoinCode || "QZ-1001")}</span>
+                ${schedBadge}
               </div>
               <div style="font-weight:700; font-size:1.02rem; color:var(--text-main);">${escapeHtml(m.quizTitle || "Class Quiz")}</div>
               <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.2rem;">
                 ⏱️ ${meta.durationMinutes || 10} mins &bull; ❓ ${meta.questionCount || "?"} Questions &bull; 🎯 Pass: ${meta.passingScore || 70}%
               </div>
+              ${schedLine}
             </div>
-            <button type="button" class="btn btn-cyan btn-sm" onclick="groupsManager.startQuizFromGroup('${escapeHtml(m.quizId || "")}', '${escapeHtml(m.quizJoinCode || "")}')" style="white-space:nowrap;">
-              Start Quiz ⚡
-            </button>
+            ${startBtnHtml}
           </div>
         `;
       } else if (m.msgType === "poll") {
@@ -762,6 +781,10 @@
           `<option value="${escapeHtml(q.id)}">${escapeHtml(q.title)} (${escapeHtml(q.joinCode || 'QZ-1001')} • ${q.questions.length} Qs)</option>`
         ).join("");
       }
+      const qlf = document.getElementById("gqQuickLiveFrom");
+      const qlu = document.getElementById("gqQuickLiveUntil");
+      if (qlf) qlf.value = "";
+      if (qlu) qlu.value = "";
       this.switchGroupQuizTab("existing");
       document.getElementById("groupQuizModal")?.classList.add("open");
     }
@@ -797,6 +820,16 @@
         const optD = (document.getElementById("gqQuickOptD")?.value || "").trim() || "Option D";
         const correct = parseInt(document.getElementById("gqQuickCorrect")?.value || "0", 10);
         const duration = parseInt(document.getElementById("gqQuickDuration")?.value || "10", 10);
+        const liveFrom = (document.getElementById("gqQuickLiveFrom")?.value || "").trim();
+        const liveUntil = (document.getElementById("gqQuickLiveUntil")?.value || "").trim();
+        if (liveFrom && liveUntil) {
+          const sMs = new Date(liveFrom.replace(" ", "T")).getTime();
+          const eMs = new Date(liveUntil.replace(" ", "T")).getTime();
+          if (!isNaN(sMs) && !isNaN(eMs) && eMs <= sMs) {
+            window.showToast?.("End At time must be after Go Live At time.", "danger");
+            return;
+          }
+        }
         if (!title || !qText) {
           window.showToast?.("Enter both a Quiz Title and Question.", "warning");
           return;
@@ -810,6 +843,8 @@
           description: `Posted directly in group chat by ${user.full_name}.`,
           durationMinutes: duration || 10,
           passingScore: 70,
+          liveFrom,
+          liveUntil,
           tags: ["Group", "Live"],
           questions: [{ id: "q-1", text: qText, code: null, options: [optA, optB, optC, optD], correct, explanation: "Created inside Group Chat." }]
         };
@@ -879,7 +914,9 @@
         meta: {
           durationMinutes: chosenQuiz.durationMinutes || 10,
           questionCount: (chosenQuiz.questions || []).length,
-          passingScore: chosenQuiz.passingScore || 70
+          passingScore: chosenQuiz.passingScore || 70,
+          liveFrom: chosenQuiz.liveFrom || "",
+          liveUntil: chosenQuiz.liveUntil || ""
         }
       });
 

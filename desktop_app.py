@@ -38,6 +38,73 @@ os.makedirs(BACKUPS_DIR, exist_ok=True)
 os.makedirs(REPORTS_DIR, exist_ok=True)
 
 
+def parse_schedule_dt(value):
+    """Parses optional YYYY-MM-DD HH:MM or YYYY-MM-DDTHH:MM string into naive local datetime."""
+    if not value or not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if not raw:
+        return None
+    normalized = raw.replace(" ", "T")
+    for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.datetime.strptime(normalized[:19], fmt)
+        except ValueError:
+            continue
+    try:
+        dt = datetime.datetime.fromisoformat(normalized.replace("Z", ""))
+        return dt.replace(tzinfo=None)
+    except ValueError:
+        return None
+
+
+def get_quiz_schedule_status(quiz, now=None):
+    """Evaluates optional liveFrom/liveUntil window and returns status metadata."""
+    raw_from = (quiz.get("liveFrom") or "").strip() if isinstance(quiz, dict) else ""
+    raw_until = (quiz.get("liveUntil") or "").strip() if isinstance(quiz, dict) else ""
+    start_dt = parse_schedule_dt(raw_from)
+    end_dt = parse_schedule_dt(raw_until)
+
+    if not start_dt and not end_dt:
+        return {
+            "state": "always",
+            "can_start": True,
+            "badge": "",
+            "detail": "Always Live",
+            "start_dt": None,
+            "end_dt": None,
+        }
+
+    current = now if now is not None else datetime.datetime.now()
+    if start_dt and current < start_dt:
+        return {
+            "state": "upcoming",
+            "can_start": False,
+            "badge": "🕒 Upcoming",
+            "detail": f"Opens {start_dt.strftime('%b %d, %H:%M')}",
+            "start_dt": start_dt,
+            "end_dt": end_dt,
+        }
+    if end_dt and current > end_dt:
+        return {
+            "state": "ended",
+            "can_start": False,
+            "badge": "⛔ Ended",
+            "detail": f"Closed {end_dt.strftime('%b %d, %H:%M')}",
+            "start_dt": start_dt,
+            "end_dt": end_dt,
+        }
+    detail = f"Ends {end_dt.strftime('%b %d, %H:%M')}" if end_dt else f"Live since {start_dt.strftime('%b %d, %H:%M')}"
+    return {
+        "state": "live",
+        "can_start": True,
+        "badge": "🟢 Live Now",
+        "detail": detail,
+        "start_dt": start_dt,
+        "end_dt": end_dt,
+    }
+
+
 class DatabaseManager:
     """SQLite Database Engine supporting full CRUD, Migrations, and Audit Logs."""
     def __init__(self):
@@ -65,6 +132,8 @@ class DatabaseManager:
                 passing_score INTEGER,
                 tags TEXT,
                 questions_json TEXT NOT NULL,
+                live_from TEXT DEFAULT '',
+                live_until TEXT DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
@@ -97,6 +166,10 @@ class DatabaseManager:
             cursor.execute("ALTER TABLE quizzes ADD COLUMN join_code TEXT DEFAULT 'QZ-1001'")
         if "teacher_name" not in quiz_cols:
             cursor.execute("ALTER TABLE quizzes ADD COLUMN teacher_name TEXT DEFAULT 'Prof. Alan Turing'")
+        if "live_from" not in quiz_cols:
+            cursor.execute("ALTER TABLE quizzes ADD COLUMN live_from TEXT DEFAULT ''")
+        if "live_until" not in quiz_cols:
+            cursor.execute("ALTER TABLE quizzes ADD COLUMN live_until TEXT DEFAULT ''")
         cursor.execute("UPDATE quizzes SET join_code = 'QZ-1001' WHERE join_code IS NULL OR join_code = ''")
 
         cursor.execute("PRAGMA table_info(attempts)")
@@ -344,6 +417,8 @@ class DatabaseManager:
                 "durationMinutes": r["duration_minutes"],
                 "passingScore": r["passing_score"],
                 "tags": json.loads(r["tags"]) if r["tags"] else [],
+                "liveFrom": r["live_from"] if "live_from" in keys and r["live_from"] else "",
+                "liveUntil": r["live_until"] if "live_until" in keys and r["live_until"] else "",
                 "questions": json.loads(r["questions_json"]),
                 "createdAt": r["created_at"]
             })
@@ -358,6 +433,7 @@ class DatabaseManager:
         conn.close()
         if not r:
             return None
+        keys = r.keys()
         return {
             "id": r["id"],
             "joinCode": r["join_code"],
@@ -368,6 +444,8 @@ class DatabaseManager:
             "durationMinutes": r["duration_minutes"],
             "passingScore": r["passing_score"],
             "tags": json.loads(r["tags"]) if r["tags"] else [],
+            "liveFrom": r["live_from"] if "live_from" in keys and r["live_from"] else "",
+            "liveUntil": r["live_until"] if "live_until" in keys and r["live_until"] else "",
             "questions": json.loads(r["questions_json"]),
             "createdAt": r["created_at"]
         }
@@ -377,9 +455,11 @@ class DatabaseManager:
         cursor = conn.cursor()
         join_code = quiz.get("joinCode") or f"QZ-{random.randint(1000, 9999)}"
         teacher_name = quiz.get("teacherName") or "Prof. Alan Turing"
+        live_from = (quiz.get("liveFrom") or "").strip()
+        live_until = (quiz.get("liveUntil") or "").strip()
         cursor.execute("""
-            INSERT OR REPLACE INTO quizzes (id, join_code, teacher_name, title, category, description, duration_minutes, passing_score, tags, questions_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT OR REPLACE INTO quizzes (id, join_code, teacher_name, title, category, description, duration_minutes, passing_score, tags, live_from, live_until, questions_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             quiz["id"],
             join_code,
@@ -390,6 +470,8 @@ class DatabaseManager:
             quiz.get("durationMinutes", 10),
             quiz.get("passingScore", 70),
             json.dumps(quiz.get("tags", [])),
+            live_from,
+            live_until,
             json.dumps(quiz["questions"])
         ))
         conn.commit()
@@ -2343,15 +2425,29 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 )
                 chip_lbl.pack(side="left", padx=(0, 8))
 
+            sched = get_quiz_schedule_status(q)
+            if sched["state"] != "always":
+                ctk.CTkLabel(
+                    chips_box,
+                    text=f"{sched['badge']} • {sched['detail']}",
+                    font=self.scaled_font(11, weight="bold"),
+                    text_color="#10b981" if sched["state"] == "live" else ("#f59e0b" if sched["state"] == "upcoming" else "#ef4444"),
+                    fg_color=c["bg_card_secondary"],
+                    corner_radius=6,
+                    padx=9,
+                    pady=4
+                ).pack(side="left", padx=(0, 8))
+
             start_btn = ctk.CTkButton(
                 bottom_row,
-                text="Start Quiz ⚡",
+                text="Start Quiz ⚡" if sched["can_start"] else (f"🕒 {sched['detail']}" if sched["state"] == "upcoming" else "⛔ Quiz Ended"),
                 font=self.scaled_font(12, weight="bold"),
-                fg_color=c["accent_primary"],
-                hover_color=c["accent_hover"],
-                text_color="#ffffff",
+                fg_color=c["accent_primary"] if sched["can_start"] else c["btn_neutral"],
+                hover_color=c["accent_hover"] if sched["can_start"] else c["btn_neutral_hover"],
+                text_color="#ffffff" if sched["can_start"] else c["text_secondary"],
                 height=36,
                 corner_radius=8,
+                state="normal" if sched["can_start"] else "disabled",
                 command=lambda quiz=q: self.open_readiness_modal(quiz)
             )
             start_btn.pack(side="right")
@@ -2381,6 +2477,14 @@ class OnlineQuizDesktopApp(ctk.CTk):
     # VIEW 2: READINESS CHECK MODAL (Mirrors Web Readiness Modal)
     # =========================================================================
     def open_readiness_modal(self, quiz):
+        sched = get_quiz_schedule_status(quiz)
+        if not sched["can_start"]:
+            messagebox.showwarning(
+                "Quiz Schedule",
+                f"This quiz cannot be started right now.\n\nStatus: {sched['badge']} ({sched['detail']})"
+            )
+            return
+
         c = self.get_theme_colors()
 
         modal = ctk.CTkToplevel(self)
@@ -2511,7 +2615,13 @@ class OnlineQuizDesktopApp(ctk.CTk):
         self.user_answers = {}
         self.review_flags = set()
         self.cheat_violations = 0
-        self.time_left_seconds = quiz["durationMinutes"] * 60
+        duration_sec = quiz["durationMinutes"] * 60
+        end_dt = parse_schedule_dt(quiz.get("liveUntil", ""))
+        if end_dt:
+            rem_sec = int((end_dt - datetime.datetime.now()).total_seconds())
+            if rem_sec < duration_sec:
+                duration_sec = max(1, rem_sec)
+        self.time_left_seconds = duration_sec
         self.timer_running = True
 
         self.switch_nav_view("exam-arena")
@@ -3336,6 +3446,14 @@ class OnlineQuizDesktopApp(ctk.CTk):
                     font=self.scaled_font(11),
                     text_color=c["text_secondary"]
                 ).pack(anchor="w", pady=(2, 0))
+                ex_sched = get_quiz_schedule_status(q)
+                if ex_sched["state"] != "always":
+                    ctk.CTkLabel(
+                        q_left,
+                        text=f"📅 {ex_sched['badge']}  •  {ex_sched['detail']}",
+                        font=self.scaled_font(10, weight="bold"),
+                        text_color="#10b981" if ex_sched["state"] == "live" else ("#f59e0b" if ex_sched["state"] == "upcoming" else "#ef4444")
+                    ).pack(anchor="w", pady=(2, 0))
 
                 # Right: Code badge and action buttons
                 code_str = q.get("joinCode") or "QZ-1001"
@@ -4799,7 +4917,31 @@ class OnlineQuizDesktopApp(ctk.CTk):
         ctk.CTkLabel(scroll, text="Description / Instructions:", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=(2, 2))
         desc_in = ctk.CTkEntry(scroll, placeholder_text="Provide quiz overview or instructions...", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
         desc_in.insert(0, working_quiz.get("description", ""))
-        desc_in.pack(fill="x", pady=(0, 10))
+        desc_in.pack(fill="x", pady=(0, 8))
+
+        sched_box = ctk.CTkFrame(scroll, fg_color=c["bg_card_secondary"], corner_radius=8, border_width=1, border_color=c["card_border"])
+        sched_box.pack(fill="x", pady=(2, 10))
+        sched_hdr = ctk.CTkFrame(sched_box, fg_color="transparent")
+        sched_hdr.pack(fill="x", padx=10, pady=(8, 4))
+        ctk.CTkLabel(sched_hdr, text="⏰ Optional Live Schedule (YYYY-MM-DD HH:MM — blank = Always Live)", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(side="left")
+
+        sched_inputs = ctk.CTkFrame(sched_box, fg_color="transparent")
+        sched_inputs.pack(fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(sched_inputs, text="Go Live At:", font=self.scaled_font(10, weight="bold"), text_color=c["text_secondary"]).pack(side="left", padx=(0, 4))
+        live_from_in = ctk.CTkEntry(sched_inputs, placeholder_text="2026-12-10 14:00", width=155, height=30, fg_color=c["bg_card"], text_color=c["text_primary"], border_color=c["card_border"])
+        live_from_in.insert(0, (working_quiz.get("liveFrom") or "").replace("T", " ")[:16])
+        live_from_in.pack(side="left", padx=(0, 12))
+
+        ctk.CTkLabel(sched_inputs, text="End At:", font=self.scaled_font(10, weight="bold"), text_color=c["text_secondary"]).pack(side="left", padx=(0, 4))
+        live_until_in = ctk.CTkEntry(sched_inputs, placeholder_text="2026-12-10 16:00", width=155, height=30, fg_color=c["bg_card"], text_color=c["text_primary"], border_color=c["card_border"])
+        live_until_in.insert(0, (working_quiz.get("liveUntil") or "").replace("T", " ")[:16])
+        live_until_in.pack(side="left", padx=(0, 10))
+
+        def clear_sched():
+            live_from_in.delete(0, "end")
+            live_until_in.delete(0, "end")
+
+        ctk.CTkButton(sched_hdr, text="✕ Clear", width=66, height=24, font=self.scaled_font(10), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=clear_sched).pack(side="right")
 
         # Multi-question editor controls
         q_nav_row = ctk.CTkFrame(scroll, fg_color=c["bg_card_secondary"], corner_radius=8, border_width=1, border_color=c["card_border"])
@@ -4900,6 +5042,19 @@ class OnlineQuizDesktopApp(ctk.CTk):
             if not title:
                 messagebox.showerror("Error", "Title is required")
                 return
+            lf_raw = live_from_in.get().strip()
+            lu_raw = live_until_in.get().strip()
+            lf_dt = parse_schedule_dt(lf_raw) if lf_raw else None
+            lu_dt = parse_schedule_dt(lu_raw) if lu_raw else None
+            if lf_raw and not lf_dt:
+                messagebox.showerror("Invalid Schedule", "Go Live At must use YYYY-MM-DD HH:MM format (or leave blank).")
+                return
+            if lu_raw and not lu_dt:
+                messagebox.showerror("Invalid Schedule", "End At must use YYYY-MM-DD HH:MM format (or leave blank).")
+                return
+            if lf_dt and lu_dt and lu_dt <= lf_dt:
+                messagebox.showerror("Invalid Schedule", "End At time must be after Go Live At time.")
+                return
             join_code = code_in.get().strip().upper() or f"QZ-{random.randint(1000, 9999)}"
             working_quiz["title"] = title
             working_quiz["joinCode"] = join_code
@@ -4907,6 +5062,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
             working_quiz["description"] = desc_in.get().strip() or "Standardized academic quiz."
             working_quiz["durationMinutes"] = int(dur_in.get().strip() or 10)
             working_quiz["passingScore"] = int(pass_in.get().strip() or 70)
+            working_quiz["liveFrom"] = lf_dt.strftime("%Y-%m-%dT%H:%M") if lf_dt else ""
+            working_quiz["liveUntil"] = lu_dt.strftime("%Y-%m-%dT%H:%M") if lu_dt else ""
             working_quiz["teacherName"] = working_quiz.get("teacherName") or self.teacher_name
             working_quiz["tags"] = working_quiz.get("tags") or [working_quiz["category"], "Core"]
             self.db.save_quiz(working_quiz)
@@ -5156,12 +5313,26 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 qbox = ctk.CTkFrame(card, fg_color=c["bg_card"], corner_radius=8, border_width=1, border_color=c["accent_primary"])
                 qbox.pack(fill="x", padx=12, pady=(2, 10))
                 meta = m.get("meta") or {}
+                db_quizzes = self.db.get_all_quizzes()
+                matched_q = next((dq for dq in db_quizzes if dq["id"] == m.get("quizId") or (m.get("quizJoinCode") and dq.get("joinCode", "").upper() == m.get("quizJoinCode", "").upper())), None)
+                sched_target = matched_q if matched_q else {"liveFrom": meta.get("liveFrom", ""), "liveUntil": meta.get("liveUntil", "")}
+                q_sched = get_quiz_schedule_status(sched_target)
                 q_info = ctk.CTkFrame(qbox, fg_color="transparent")
                 q_info.pack(side="left", fill="x", expand=True, padx=12, pady=8)
-                ctk.CTkLabel(q_info, text=f"📝 IN-CHAT QUIZ  •  CODE: {m.get('quizJoinCode', 'QZ-1001')}", font=self.scaled_font(10, weight="bold"), text_color=c["accent_primary"]).pack(anchor="w")
+                ctk.CTkLabel(q_info, text=f"📝 IN-CHAT QUIZ  •  CODE: {m.get('quizJoinCode', 'QZ-1001')}" + (f"  •  {q_sched['badge']}" if q_sched["state"] != "always" else ""), font=self.scaled_font(10, weight="bold"), text_color=c["accent_primary"]).pack(anchor="w")
                 ctk.CTkLabel(q_info, text=m.get("quizTitle", "Quiz"), font=self.scaled_font(13, weight="bold"), text_color=c["text_primary"]).pack(anchor="w")
-                ctk.CTkLabel(q_info, text=f"⏱️ {meta.get('durationMinutes', 10)} mins  •  ❓ {meta.get('questionCount', '?')} Questions", font=self.scaled_font(10), text_color=c["text_secondary"]).pack(anchor="w")
-                ctk.CTkButton(qbox, text="Start Quiz ⚡", height=34, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=lambda qid=m.get("quizId", ""), qcd=m.get("quizJoinCode", ""): self.start_quiz_from_group(qid, qcd)).pack(side="right", padx=12)
+                ctk.CTkLabel(q_info, text=f"⏱️ {meta.get('durationMinutes', 10)} mins  •  ❓ {meta.get('questionCount', '?')} Questions" + (f"  •  📅 {q_sched['detail']}" if q_sched["state"] != "always" else ""), font=self.scaled_font(10), text_color=c["text_secondary"]).pack(anchor="w")
+                ctk.CTkButton(
+                    qbox,
+                    text="Start Quiz ⚡" if q_sched["can_start"] else ("🕒 Upcoming" if q_sched["state"] == "upcoming" else "⛔ Ended"),
+                    height=34,
+                    font=self.scaled_font(11, weight="bold"),
+                    fg_color=c["btn_cyan"] if q_sched["can_start"] else c["btn_neutral"],
+                    hover_color=c["btn_cyan_hover"] if q_sched["can_start"] else c["btn_neutral_hover"],
+                    text_color=c["btn_cyan_text"] if q_sched["can_start"] else c["text_secondary"],
+                    state="normal" if q_sched["can_start"] else "disabled",
+                    command=lambda qid=m.get("quizId", ""), qcd=m.get("quizJoinCode", ""): self.start_quiz_from_group(qid, qcd)
+                ).pack(side="right", padx=12)
             elif m.get("msgType") == "poll":
                 ctk.CTkLabel(card, text=f"📊 {m.get('content', '')}", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"], anchor="w").pack(fill="x", padx=12, pady=(2, 6))
                 meta = m.get("meta") or {}
@@ -5343,6 +5514,12 @@ class OnlineQuizDesktopApp(ctk.CTk):
         qa_in.pack(fill="x", pady=3)
         qb_in = ctk.CTkEntry(scroll, placeholder_text="Option B", height=32, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
         qb_in.pack(fill="x", pady=3)
+        gq_sched_row = ctk.CTkFrame(scroll, fg_color="transparent")
+        gq_sched_row.pack(fill="x", pady=(4, 2))
+        gq_lf_in = ctk.CTkEntry(gq_sched_row, placeholder_text="Go Live At (Optional YYYY-MM-DD HH:MM)", height=32, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        gq_lf_in.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        gq_lu_in = ctk.CTkEntry(gq_sched_row, placeholder_text="End At (Optional YYYY-MM-DD HH:MM)", height=32, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        gq_lu_in.pack(side="left", fill="x", expand=True)
 
         ctk.CTkLabel(scroll, text="Chat Note (Optional):", font=self.scaled_font(11, weight="bold"), text_color=c["text_secondary"]).pack(anchor="w", pady=(10, 2))
         note_in = ctk.CTkEntry(scroll, placeholder_text="e.g. Complete before 8 PM!", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
@@ -5359,6 +5536,19 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 if not t or not qp:
                     messagebox.showwarning("Required", "Enter a Quiz Title and Question.")
                     return
+                g_lf_raw = gq_lf_in.get().strip()
+                g_lu_raw = gq_lu_in.get().strip()
+                g_lf_dt = parse_schedule_dt(g_lf_raw) if g_lf_raw else None
+                g_lu_dt = parse_schedule_dt(g_lu_raw) if g_lu_raw else None
+                if g_lf_raw and not g_lf_dt:
+                    messagebox.showerror("Invalid Schedule", "Go Live At must use YYYY-MM-DD HH:MM format (or leave blank).")
+                    return
+                if g_lu_raw and not g_lu_dt:
+                    messagebox.showerror("Invalid Schedule", "End At must use YYYY-MM-DD HH:MM format (or leave blank).")
+                    return
+                if g_lf_dt and g_lu_dt and g_lu_dt <= g_lf_dt:
+                    messagebox.showerror("Invalid Schedule", "End At time must be after Go Live At time.")
+                    return
                 chosen = {
                     "id": f"quiz-grp-{int(time.time())}",
                     "joinCode": f"QZ-{random.randint(1000, 9999)}",
@@ -5367,6 +5557,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
                     "description": "Created inside group chat.",
                     "durationMinutes": 10,
                     "passingScore": 70,
+                    "liveFrom": g_lf_dt.strftime("%Y-%m-%dT%H:%M") if g_lf_dt else "",
+                    "liveUntil": g_lu_dt.strftime("%Y-%m-%dT%H:%M") if g_lu_dt else "",
                     "teacherName": user.get("full_name", self.teacher_name),
                     "tags": ["Group"],
                     "questions": [{
@@ -5386,7 +5578,13 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 user.get("full_name", self.teacher_name), user.get("role", "faculty"),
                 msg_type="quiz", content=note_in.get().strip() or "New Quiz Assigned! Click Start Quiz below.",
                 quiz_id=chosen["id"], quiz_join_code=chosen.get("joinCode", "QZ-1001"), quiz_title=chosen["title"],
-                meta={"durationMinutes": chosen.get("durationMinutes", 10), "questionCount": len(chosen.get("questions", [])), "passingScore": chosen.get("passingScore", 70)}
+                meta={
+                    "durationMinutes": chosen.get("durationMinutes", 10),
+                    "questionCount": len(chosen.get("questions", [])),
+                    "passingScore": chosen.get("passingScore", 70),
+                    "liveFrom": chosen.get("liveFrom", ""),
+                    "liveUntil": chosen.get("liveUntil", ""),
+                }
             )
             dialog.destroy()
             self.render_groups_hub()
