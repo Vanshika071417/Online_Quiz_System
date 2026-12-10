@@ -1,5 +1,5 @@
 // Progressive Web App Service Worker
-const CACHE_NAME = 'quiz-system-cache-v10-halfscreen-ux';
+const CACHE_NAME = 'quiz-system-cache-v11-groups-ids';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './assets/js/examiner.js',
   './assets/js/certificates.js',
   './assets/js/auth.js',
+  './assets/js/groups.js',
   './assets/js/admin.js',
   './assets/js/app.js'
 ];

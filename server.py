@@ -103,23 +103,141 @@ def init_db():
             role TEXT NOT NULL,
             full_name TEXT NOT NULL,
             department TEXT DEFAULT 'Computer Science & Engineering',
+            member_code TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    cursor.execute("PRAGMA table_info(users)")
+    user_cols = [c[1] for c in cursor.fetchall()]
+    if "member_code" not in user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN member_code TEXT DEFAULT ''")
+
     cursor.execute("SELECT COUNT(*) FROM users")
     if cursor.fetchone()[0] == 0:
         default_users = [
-            ("usr-admin", "admin", "admin123", "admin", "System Administrator", "Operations & Quality Assurance"),
-            ("usr-fac-1", "faculty", "faculty123", "faculty", "Prof. Alan Turing", "Computer Science & Engineering"),
-            ("usr-stu-1", "student", "student123", "student", "Alex Mercer", "B.Tech CSE - 2026")
+            ("usr-admin", "admin", "admin123", "admin", "System Administrator", "Operations & Quality Assurance", "ADM-1001"),
+            ("usr-fac-1", "faculty", "faculty123", "faculty", "Prof. Alan Turing", "Computer Science & Engineering", "TCH-1001"),
+            ("usr-stu-1", "student", "student123", "student", "Alex Mercer", "B.Tech CSE - 2026", "STU-1001")
         ]
         cursor.executemany("""
-            INSERT INTO users (id, username, password, role, full_name, department)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO users (id, username, password, role, full_name, department, member_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         """, default_users)
+    else:
+        # Backfill missing member_code for any pre-existing users
+        cursor.execute("SELECT id, username, role, member_code FROM users")
+        existing_rows = cursor.fetchall()
+        used_codes = {r[3] for r in existing_rows if r[3]}
+        for uid, uname, urole, mcode in existing_rows:
+            if not mcode:
+                rl = (urole or "student").lower()
+                if uname == "student" and "STU-1001" not in used_codes:
+                    new_code = "STU-1001"
+                elif uname == "faculty" and "TCH-1001" not in used_codes:
+                    new_code = "TCH-1001"
+                elif uname == "admin" and "ADM-1001" not in used_codes:
+                    new_code = "ADM-1001"
+                else:
+                    prefix = "ADM" if rl == "admin" else ("TCH" if rl in ("faculty", "teacher", "examiner", "instructor") else "STU")
+                    new_code = f"{prefix}-{random.randint(1002, 9999)}"
+                    while new_code in used_codes:
+                        new_code = f"{prefix}-{random.randint(1002, 9999)}"
+                used_codes.add(new_code)
+                cursor.execute("UPDATE users SET member_code = ? WHERE id = ?", (new_code, uid))
+
+    # Classroom Groups / Servers Tables
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS groups (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            subject TEXT DEFAULT 'General',
+            description TEXT DEFAULT '',
+            invite_code TEXT UNIQUE NOT NULL,
+            teacher_id TEXT NOT NULL,
+            teacher_code TEXT DEFAULT 'TCH-1001',
+            teacher_name TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS group_members (
+            id TEXT PRIMARY KEY,
+            group_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            member_code TEXT DEFAULT '',
+            full_name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(group_id, user_id),
+            FOREIGN KEY (group_id) REFERENCES groups(id)
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS group_messages (
+            id TEXT PRIMARY KEY,
+            group_id TEXT NOT NULL,
+            sender_id TEXT NOT NULL,
+            sender_code TEXT DEFAULT '',
+            sender_name TEXT NOT NULL,
+            sender_role TEXT NOT NULL,
+            msg_type TEXT DEFAULT 'text',
+            content TEXT DEFAULT '',
+            quiz_id TEXT DEFAULT '',
+            quiz_join_code TEXT DEFAULT '',
+            quiz_title TEXT DEFAULT '',
+            pinned INTEGER DEFAULT 0,
+            meta_json TEXT DEFAULT '{}',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (group_id) REFERENCES groups(id)
+        )
+    """)
+
+    cursor.execute("SELECT COUNT(*) FROM groups")
+    if cursor.fetchone()[0] == 0:
+        cursor.execute("""
+            INSERT INTO groups (id, name, subject, description, invite_code, teacher_id, teacher_code, teacher_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            "grp-cs101",
+            "CS-101 Software Engineering Hub",
+            "Software Engineering",
+            "Official class server for quizzes, live announcements, and Q&A.",
+            "GRP-1001",
+            "usr-fac-1",
+            "TCH-1001",
+            "Prof. Alan Turing"
+        ))
+        cursor.executemany("""
+            INSERT OR IGNORE INTO group_members (id, group_id, user_id, member_code, full_name, role)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, [
+            ("gm-seed-1", "grp-cs101", "usr-fac-1", "TCH-1001", "Prof. Alan Turing", "faculty"),
+            ("gm-seed-2", "grp-cs101", "usr-stu-1", "STU-1001", "Alex Mercer", "student")
+        ])
+        cursor.executemany("""
+            INSERT INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, quiz_id, quiz_join_code, quiz_title, pinned, meta_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, [
+            ("gmsg-seed-1", "grp-cs101", "usr-fac-1", "TCH-1001", "Prof. Alan Turing", "faculty", "announcement",
+             "Welcome to CS-101! Share invite code GRP-1001 with classmates so everyone receives quizzes directly in this chat.",
+             "", "", "", 1, "{}"),
+            ("gmsg-seed-2", "grp-cs101", "usr-fac-1", "TCH-1001", "Prof. Alan Turing", "faculty", "quiz",
+             "New Quiz Assigned! Click Start Quiz below to begin.",
+             "quiz-web-dev", "QZ-1001", "Full Stack Web & System Architecture", 0, json.dumps({"durationMinutes": 10, "questionCount": 5, "passingScore": 70}))
+        ])
 
     conn.commit()
     conn.close()
+
+def _generate_member_code(cursor, role: str) -> str:
+    rl = (role or "student").lower()
+    prefix = "ADM" if rl == "admin" else ("TCH" if rl in ("faculty", "teacher", "examiner", "instructor") else "STU")
+    for _ in range(30):
+        candidate = f"{prefix}-{random.randint(1000, 9999)}"
+        cursor.execute("SELECT 1 FROM users WHERE member_code = ?", (candidate,))
+        if not cursor.fetchone():
+            return candidate
+    return f"{prefix}-{int(datetime.datetime.now().timestamp()) % 10000}"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -216,12 +334,14 @@ def api_get_current_user(query: Optional[CurrentUserQuery] = None):
     if not row:
         raise HTTPException(status_code=404, detail="User not found")
     keys = row.keys()
+    member_code = row["member_code"] if "member_code" in keys and row["member_code"] else ""
     return {
         "id": row["id"],
         "username": row["username"],
         "role": row["role"].lower(),
         "full_name": row["full_name"],
-        "department": row["department"] if "department" in keys else "General"
+        "department": row["department"] if "department" in keys else "General",
+        "member_code": member_code
     }
 
 @app.post("/api/auth/login")
@@ -232,16 +352,23 @@ def api_auth_login(req: UserLoginSchema):
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", (req.username.strip(),))
     row = cursor.fetchone()
-    conn.close()
     if not row or row["password"] != req.password.strip():
+        conn.close()
         raise HTTPException(status_code=401, detail="Invalid credentials. Check your username and password.")
     keys = row.keys()
+    member_code = row["member_code"] if "member_code" in keys and row["member_code"] else ""
+    if not member_code:
+        member_code = _generate_member_code(cursor, row["role"])
+        cursor.execute("UPDATE users SET member_code = ? WHERE id = ?", (member_code, row["id"]))
+        conn.commit()
+    conn.close()
     return {
         "id": row["id"],
         "username": row["username"],
         "role": row["role"].lower(),
         "full_name": row["full_name"],
-        "department": row["department"] if "department" in keys else "General"
+        "department": row["department"] if "department" in keys else "General",
+        "member_code": member_code
     }
 
 @app.post("/api/auth/register")
@@ -268,10 +395,11 @@ def api_auth_register(req: UserRegisterSchema):
         raise HTTPException(status_code=400, detail=f"Username '{username}' already exists. Please choose a different username.")
 
     user_id = f"usr-{int(datetime.datetime.now().timestamp() * 1000)}"
+    member_code = _generate_member_code(cursor, role)
     cursor.execute("""
-        INSERT INTO users (id, username, password, role, full_name, department)
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (user_id, username, password, role, full_name, department))
+        INSERT INTO users (id, username, password, role, full_name, department, member_code)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (user_id, username, password, role, full_name, department, member_code))
     conn.commit()
     conn.close()
 
@@ -280,7 +408,8 @@ def api_auth_register(req: UserRegisterSchema):
         "username": username,
         "role": role,
         "full_name": full_name,
-        "department": department
+        "department": department,
+        "member_code": member_code
     }
 
 
@@ -897,6 +1026,241 @@ async def exam_websocket_endpoint(websocket: WebSocket, session_id: str):
                 await websocket.send_json({"type": "PONG", "timestamp": datetime.datetime.now().isoformat()})
     except WebSocketDisconnect:
         manager.disconnect(session_id, websocket)
+
+class GroupCreateSchema(BaseModel):
+    name: str
+    subject: Optional[str] = "General"
+    description: Optional[str] = ""
+    teacherId: str
+    teacherCode: Optional[str] = "TCH-1001"
+    teacherName: str
+
+class GroupJoinSchema(BaseModel):
+    inviteCode: str
+    userId: str
+    memberCode: Optional[str] = ""
+    fullName: str
+    role: str = "student"
+
+class GroupLeaveSchema(BaseModel):
+    userId: str
+
+class GroupMessageSchema(BaseModel):
+    senderId: str
+    senderCode: Optional[str] = ""
+    senderName: str
+    senderRole: str = "student"
+    msgType: str = "text"
+    content: Optional[str] = ""
+    quizId: Optional[str] = ""
+    quizJoinCode: Optional[str] = ""
+    quizTitle: Optional[str] = ""
+    pinned: bool = False
+    meta: Optional[Dict[str, Any]] = {}
+
+class PollVoteSchema(BaseModel):
+    userId: str
+    optionIndex: int
+
+
+@app.get("/api/groups")
+def get_user_groups(user_id: Optional[str] = None, role: Optional[str] = None):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    if user_id and (role or "").lower() != "admin":
+        cursor.execute("""
+            SELECT DISTINCT g.* FROM groups g
+            LEFT JOIN group_members gm ON g.id = gm.group_id
+            WHERE g.teacher_id = ? OR gm.user_id = ?
+            ORDER BY g.created_at DESC
+        """, (user_id, user_id))
+    else:
+        cursor.execute("SELECT * FROM groups ORDER BY created_at DESC")
+    group_rows = cursor.fetchall()
+    groups = []
+    for g in group_rows:
+        cursor.execute("SELECT user_id, member_code, full_name, role, joined_at FROM group_members WHERE group_id = ? ORDER BY joined_at ASC", (g["id"],))
+        members = [
+            {
+                "userId": m["user_id"],
+                "memberCode": m["member_code"],
+                "fullName": m["full_name"],
+                "role": m["role"],
+                "joinedAt": m["joined_at"]
+            }
+            for m in cursor.fetchall()
+        ]
+        groups.append({
+            "id": g["id"],
+            "name": g["name"],
+            "subject": g["subject"],
+            "description": g["description"],
+            "inviteCode": g["invite_code"],
+            "teacherId": g["teacher_id"],
+            "teacherCode": g["teacher_code"],
+            "teacherName": g["teacher_name"],
+            "createdAt": g["created_at"],
+            "memberCount": len(members),
+            "members": members
+        })
+    conn.close()
+    return groups
+
+@app.post("/api/groups")
+def create_group(payload: GroupCreateSchema):
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Group name is required.")
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    group_id = f"grp-{int(datetime.datetime.now().timestamp() * 1000)}"
+    invite_code = f"GRP-{random.randint(1000, 9999)}"
+    for _ in range(20):
+        cursor.execute("SELECT 1 FROM groups WHERE invite_code = ?", (invite_code,))
+        if not cursor.fetchone():
+            break
+        invite_code = f"GRP-{random.randint(1000, 9999)}"
+
+    cursor.execute("""
+        INSERT INTO groups (id, name, subject, description, invite_code, teacher_id, teacher_code, teacher_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (group_id, name, (payload.subject or "General").strip(), (payload.description or "").strip(), invite_code, payload.teacherId, payload.teacherCode or "TCH-1001", payload.teacherName))
+
+    gm_id = f"gm-{int(datetime.datetime.now().timestamp() * 1000)}"
+    cursor.execute("""
+        INSERT OR IGNORE INTO group_members (id, group_id, user_id, member_code, full_name, role)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (gm_id, group_id, payload.teacherId, payload.teacherCode or "TCH-1001", payload.teacherName, "faculty"))
+
+    welcome_id = f"gmsg-{int(datetime.datetime.now().timestamp() * 1000)}"
+    cursor.execute("""
+        INSERT INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, pinned)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (welcome_id, group_id, payload.teacherId, payload.teacherCode or "TCH-1001", payload.teacherName, "faculty", "announcement",
+          f"Welcome to {name}! Share invite code {invite_code} with students to join.", 1))
+    conn.commit()
+    conn.close()
+    return {"id": group_id, "name": name, "subject": payload.subject or "General", "description": payload.description or "", "inviteCode": invite_code, "teacherId": payload.teacherId, "teacherCode": payload.teacherCode or "TCH-1001", "teacherName": payload.teacherName}
+
+@app.post("/api/groups/join")
+def join_group_by_code(payload: GroupJoinSchema):
+    code = payload.inviteCode.strip().upper()
+    if not code:
+        raise HTTPException(status_code=400, detail="Invite code is required.")
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM groups WHERE UPPER(invite_code) = UPPER(?)", (code,))
+    grp = cursor.fetchone()
+    if not grp:
+        conn.close()
+        raise HTTPException(status_code=404, detail=f"No group found with code '{code}'.")
+    gm_id = f"gm-{int(datetime.datetime.now().timestamp() * 1000)}-{random.randint(10, 99)}"
+    cursor.execute("""
+        INSERT OR IGNORE INTO group_members (id, group_id, user_id, member_code, full_name, role)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (gm_id, grp["id"], payload.userId, payload.memberCode or "", payload.fullName, payload.role.lower()))
+    conn.commit()
+    conn.close()
+    return {"joined": True, "groupId": grp["id"], "groupName": grp["name"], "inviteCode": grp["invite_code"]}
+
+@app.post("/api/groups/{group_id}/leave")
+def leave_or_remove_group_member(group_id: str, payload: GroupLeaveSchema):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", (group_id, payload.userId))
+    conn.commit()
+    conn.close()
+    return {"removed": True, "groupId": group_id, "userId": payload.userId}
+
+@app.get("/api/groups/{group_id}/messages")
+def get_group_messages(group_id: str):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM group_messages WHERE group_id = ? ORDER BY created_at ASC", (group_id,))
+    rows = cursor.fetchall()
+    msgs = []
+    for r in rows:
+        try:
+            meta = json.loads(r["meta_json"] or "{}")
+        except Exception:
+            meta = {}
+        msgs.append({
+            "id": r["id"],
+            "groupId": r["group_id"],
+            "senderId": r["sender_id"],
+            "senderCode": r["sender_code"],
+            "senderName": r["sender_name"],
+            "senderRole": r["sender_role"],
+            "msgType": r["msg_type"],
+            "content": r["content"],
+            "quizId": r["quiz_id"],
+            "quizJoinCode": r["quiz_join_code"],
+            "quizTitle": r["quiz_title"],
+            "pinned": bool(r["pinned"]),
+            "meta": meta,
+            "createdAt": r["created_at"]
+        })
+    conn.close()
+    return msgs
+
+@app.post("/api/groups/{group_id}/messages")
+def post_group_message(group_id: str, payload: GroupMessageSchema):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    msg_id = f"gmsg-{int(datetime.datetime.now().timestamp() * 1000)}-{random.randint(10, 99)}"
+    cursor.execute("""
+        INSERT INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, quiz_id, quiz_join_code, quiz_title, pinned, meta_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        msg_id, group_id, payload.senderId, payload.senderCode or "", payload.senderName,
+        payload.senderRole.lower(), payload.msgType, (payload.content or "").strip(),
+        payload.quizId or "", payload.quizJoinCode or "", payload.quizTitle or "",
+        1 if payload.pinned else 0, json.dumps(payload.meta or {})
+    ))
+    conn.commit()
+    conn.close()
+    return {"id": msg_id, "groupId": group_id, "status": "posted"}
+
+@app.post("/api/groups/{group_id}/messages/{msg_id}/pin")
+def toggle_pin_group_message(group_id: str, msg_id: str):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT pinned FROM group_messages WHERE id = ? AND group_id = ?", (msg_id, group_id))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Message not found")
+    new_val = 0 if row["pinned"] else 1
+    cursor.execute("UPDATE group_messages SET pinned = ? WHERE id = ?", (new_val, msg_id))
+    conn.commit()
+    conn.close()
+    return {"id": msg_id, "pinned": bool(new_val)}
+
+@app.post("/api/groups/{group_id}/messages/{msg_id}/vote")
+def vote_group_poll(group_id: str, msg_id: str, payload: PollVoteSchema):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT meta_json FROM group_messages WHERE id = ? AND group_id = ?", (msg_id, group_id))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Poll message not found")
+    try:
+        meta = json.loads(row["meta_json"] or "{}")
+    except Exception:
+        meta = {}
+    votes = meta.get("votes", {})
+    votes[payload.userId] = payload.optionIndex
+    meta["votes"] = votes
+    cursor.execute("UPDATE group_messages SET meta_json = ? WHERE id = ?", (json.dumps(meta), msg_id))
+    conn.commit()
+    conn.close()
+    return {"id": msg_id, "meta": meta}
 
 # Mount static files for Android/mobile/web access
 app.mount("/assets", StaticFiles(directory="assets"), name="assets")

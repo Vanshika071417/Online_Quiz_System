@@ -127,24 +127,131 @@ class DatabaseManager:
                 role TEXT NOT NULL,
                 full_name TEXT NOT NULL,
                 department TEXT DEFAULT 'Computer Science & Engineering',
+                member_code TEXT DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        cursor.execute("PRAGMA table_info(users)")
+        user_cols = [c[1] for c in cursor.fetchall()]
+        if "member_code" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN member_code TEXT DEFAULT ''")
         conn.commit()
 
         # Seed default users if empty
         cursor.execute("SELECT COUNT(*) FROM users")
         if cursor.fetchone()[0] == 0:
             default_users = [
-                ("usr-admin", "admin", "admin123", "admin", "System Administrator", "Operations & Quality Assurance"),
-                ("usr-fac-1", "faculty", "faculty123", "faculty", "Prof. Alan Turing", "Computer Science & Engineering"),
-                ("usr-stu-1", "student", "student123", "student", "Alex Mercer", "B.Tech CSE - 2026")
+                ("usr-admin", "admin", "admin123", "admin", "System Administrator", "Operations & Quality Assurance", "ADM-1001"),
+                ("usr-fac-1", "faculty", "faculty123", "faculty", "Prof. Alan Turing", "Computer Science & Engineering", "TCH-1001"),
+                ("usr-stu-1", "student", "student123", "student", "Alex Mercer", "B.Tech CSE - 2026", "STU-1001")
             ]
             cursor.executemany("""
-                INSERT INTO users (id, username, password, role, full_name, department)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO users (id, username, password, role, full_name, department, member_code)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
             """, default_users)
             conn.commit()
+        else:
+            cursor.execute("SELECT id, username, role, member_code FROM users")
+            existing_rows = cursor.fetchall()
+            used_codes = {r[3] for r in existing_rows if r[3]}
+            for uid, uname, urole, mcode in existing_rows:
+                if not mcode:
+                    rl = (urole or "student").lower()
+                    if uname == "student" and "STU-1001" not in used_codes:
+                        new_code = "STU-1001"
+                    elif uname == "faculty" and "TCH-1001" not in used_codes:
+                        new_code = "TCH-1001"
+                    elif uname == "admin" and "ADM-1001" not in used_codes:
+                        new_code = "ADM-1001"
+                    else:
+                        prefix = "ADM" if rl == "admin" else ("TCH" if rl in ("faculty", "teacher", "examiner", "instructor") else "STU")
+                        new_code = f"{prefix}-{random.randint(1002, 9999)}"
+                        while new_code in used_codes:
+                            new_code = f"{prefix}-{random.randint(1002, 9999)}"
+                    used_codes.add(new_code)
+                    cursor.execute("UPDATE users SET member_code = ? WHERE id = ?", (new_code, uid))
+            conn.commit()
+
+        # Classroom Groups / Servers Tables
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS groups (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                subject TEXT DEFAULT 'General',
+                description TEXT DEFAULT '',
+                invite_code TEXT UNIQUE NOT NULL,
+                teacher_id TEXT NOT NULL,
+                teacher_code TEXT DEFAULT 'TCH-1001',
+                teacher_name TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS group_members (
+                id TEXT PRIMARY KEY,
+                group_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                member_code TEXT DEFAULT '',
+                full_name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(group_id, user_id),
+                FOREIGN KEY (group_id) REFERENCES groups(id)
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS group_messages (
+                id TEXT PRIMARY KEY,
+                group_id TEXT NOT NULL,
+                sender_id TEXT NOT NULL,
+                sender_code TEXT DEFAULT '',
+                sender_name TEXT NOT NULL,
+                sender_role TEXT NOT NULL,
+                msg_type TEXT DEFAULT 'text',
+                content TEXT DEFAULT '',
+                quiz_id TEXT DEFAULT '',
+                quiz_join_code TEXT DEFAULT '',
+                quiz_title TEXT DEFAULT '',
+                pinned INTEGER DEFAULT 0,
+                meta_json TEXT DEFAULT '{}',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (group_id) REFERENCES groups(id)
+            )
+        """)
+        cursor.execute("SELECT COUNT(*) FROM groups")
+        if cursor.fetchone()[0] == 0:
+            cursor.execute("""
+                INSERT INTO groups (id, name, subject, description, invite_code, teacher_id, teacher_code, teacher_name)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                "grp-cs101",
+                "CS-101 Software Engineering Hub",
+                "Software Engineering",
+                "Official class server for quizzes, live announcements, and Q&A.",
+                "GRP-1001",
+                "usr-fac-1",
+                "TCH-1001",
+                "Prof. Alan Turing"
+            ))
+            cursor.executemany("""
+                INSERT OR IGNORE INTO group_members (id, group_id, user_id, member_code, full_name, role)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, [
+                ("gm-seed-1", "grp-cs101", "usr-fac-1", "TCH-1001", "Prof. Alan Turing", "faculty"),
+                ("gm-seed-2", "grp-cs101", "usr-stu-1", "STU-1001", "Alex Mercer", "student")
+            ])
+            cursor.executemany("""
+                INSERT INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, quiz_id, quiz_join_code, quiz_title, pinned, meta_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, [
+                ("gmsg-seed-1", "grp-cs101", "usr-fac-1", "TCH-1001", "Prof. Alan Turing", "faculty", "announcement",
+                 "Welcome to CS-101! Share invite code GRP-1001 with classmates so everyone receives quizzes directly in this chat.",
+                 "", "", "", 1, "{}"),
+                ("gmsg-seed-2", "grp-cs101", "usr-fac-1", "TCH-1001", "Prof. Alan Turing", "faculty", "quiz",
+                 "New Quiz Assigned! Click Start Quiz below to begin.",
+                 "quiz-web-dev", "QZ-1001", "Full Stack Web & System Architecture", 0, json.dumps({"durationMinutes": 10, "questionCount": 5, "passingScore": 70}))
+            ])
+        conn.commit()
 
         # Seed initial quiz if empty
         cursor.execute("SELECT COUNT(*) FROM quizzes")
@@ -419,23 +526,42 @@ class DatabaseManager:
             "activeStudents": active_students
         }
 
+    @staticmethod
+    def _generate_member_code(cursor, role):
+        rl = (role or "student").lower()
+        prefix = "ADM" if rl == "admin" else ("TCH" if rl in ("faculty", "teacher", "examiner", "instructor") else "STU")
+        for _ in range(30):
+            candidate = f"{prefix}-{random.randint(1000, 9999)}"
+            cursor.execute("SELECT 1 FROM users WHERE member_code = ?", (candidate,))
+            if not cursor.fetchone():
+                return candidate
+        return f"{prefix}-{int(time.time()) % 10000}"
+
     def authenticate_user(self, username, password):
         conn = self.get_connection()
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", (username.strip(),))
         row = cursor.fetchone()
-        conn.close()
         if not row:
+            conn.close()
             return None
         if row["password"] == password.strip():
             keys = row.keys()
+            member_code = row["member_code"] if "member_code" in keys and row["member_code"] else ""
+            if not member_code:
+                member_code = self._generate_member_code(cursor, row["role"])
+                cursor.execute("UPDATE users SET member_code = ? WHERE id = ?", (member_code, row["id"]))
+                conn.commit()
+            conn.close()
             return {
                 "id": row["id"],
                 "username": row["username"],
                 "role": row["role"],
                 "full_name": row["full_name"],
-                "department": row["department"] if "department" in keys else "General"
+                "department": row["department"] if "department" in keys else "General",
+                "member_code": member_code
             }
+        conn.close()
         return None
 
     def register_user(self, username, password, role, full_name, department="General"):
@@ -458,10 +584,11 @@ class DatabaseManager:
             return False, f"Username '{username}' already exists. Please choose a different username."
 
         user_id = f"usr-{int(time.time())}-{random.randint(100, 999)}"
+        member_code = self._generate_member_code(cursor, role)
         cursor.execute("""
-            INSERT INTO users (id, username, password, role, full_name, department)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (user_id, username, password, role, full_name, department))
+            INSERT INTO users (id, username, password, role, full_name, department, member_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (user_id, username, password, role, full_name, department, member_code))
         conn.commit()
         conn.close()
 
@@ -470,8 +597,184 @@ class DatabaseManager:
             "username": username,
             "role": role,
             "full_name": full_name,
-            "department": department
+            "department": department,
+            "member_code": member_code
         }
+
+    # --- Classroom Groups / Servers CRUD ---
+    def get_user_groups(self, user_id=None, role="student"):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        if user_id and (role or "").lower() != "admin":
+            cursor.execute("""
+                SELECT DISTINCT g.* FROM groups g
+                LEFT JOIN group_members gm ON g.id = gm.group_id
+                WHERE g.teacher_id = ? OR gm.user_id = ?
+                ORDER BY g.created_at DESC
+            """, (user_id, user_id))
+        else:
+            cursor.execute("SELECT * FROM groups ORDER BY created_at DESC")
+        group_rows = cursor.fetchall()
+        groups = []
+        for g in group_rows:
+            cursor.execute("SELECT user_id, member_code, full_name, role, joined_at FROM group_members WHERE group_id = ? ORDER BY joined_at ASC", (g["id"],))
+            members = [
+                {
+                    "userId": m["user_id"],
+                    "memberCode": m["member_code"],
+                    "fullName": m["full_name"],
+                    "role": m["role"],
+                    "joinedAt": m["joined_at"]
+                }
+                for m in cursor.fetchall()
+            ]
+            groups.append({
+                "id": g["id"],
+                "name": g["name"],
+                "subject": g["subject"],
+                "description": g["description"],
+                "inviteCode": g["invite_code"],
+                "teacherId": g["teacher_id"],
+                "teacherCode": g["teacher_code"],
+                "teacherName": g["teacher_name"],
+                "createdAt": g["created_at"],
+                "memberCount": len(members),
+                "members": members
+            })
+        conn.close()
+        return groups
+
+    def create_group(self, name, subject, description, teacher_id, teacher_code, teacher_name):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        group_id = f"grp-{int(time.time() * 1000)}"
+        invite_code = f"GRP-{random.randint(1000, 9999)}"
+        for _ in range(20):
+            cursor.execute("SELECT 1 FROM groups WHERE invite_code = ?", (invite_code,))
+            if not cursor.fetchone():
+                break
+            invite_code = f"GRP-{random.randint(1000, 9999)}"
+
+        cursor.execute("""
+            INSERT INTO groups (id, name, subject, description, invite_code, teacher_id, teacher_code, teacher_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (group_id, name.strip(), (subject or "General").strip(), (description or "").strip(), invite_code, teacher_id, teacher_code or "TCH-1001", teacher_name))
+
+        gm_id = f"gm-{int(time.time() * 1000)}"
+        cursor.execute("""
+            INSERT OR IGNORE INTO group_members (id, group_id, user_id, member_code, full_name, role)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (gm_id, group_id, teacher_id, teacher_code or "TCH-1001", teacher_name, "faculty"))
+
+        welcome_id = f"gmsg-{int(time.time() * 1000)}"
+        cursor.execute("""
+            INSERT INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, pinned)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (welcome_id, group_id, teacher_id, teacher_code or "TCH-1001", teacher_name, "faculty", "announcement",
+              f"Welcome to {name.strip()}! Share invite code {invite_code} with students to join.", 1))
+        conn.commit()
+        conn.close()
+        return {"id": group_id, "name": name.strip(), "inviteCode": invite_code}
+
+    def join_group_by_code(self, invite_code, user_id, member_code, full_name, role="student"):
+        code = (invite_code or "").strip().upper()
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM groups WHERE UPPER(invite_code) = UPPER(?)", (code,))
+        grp = cursor.fetchone()
+        if not grp:
+            conn.close()
+            return False, f"No group found with invite code '{code}'."
+        gm_id = f"gm-{int(time.time() * 1000)}-{random.randint(10, 99)}"
+        cursor.execute("""
+            INSERT OR IGNORE INTO group_members (id, group_id, user_id, member_code, full_name, role)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (gm_id, grp["id"], user_id, member_code or "", full_name, (role or "student").lower()))
+        conn.commit()
+        conn.close()
+        return True, {"groupId": grp["id"], "groupName": grp["name"], "inviteCode": grp["invite_code"]}
+
+    def remove_group_member(self, group_id, user_id):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", (group_id, user_id))
+        conn.commit()
+        conn.close()
+
+    def get_group_messages(self, group_id):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM group_messages WHERE group_id = ? ORDER BY created_at ASC", (group_id,))
+        rows = cursor.fetchall()
+        msgs = []
+        for r in rows:
+            try:
+                meta = json.loads(r["meta_json"] or "{}")
+            except Exception:
+                meta = {}
+            msgs.append({
+                "id": r["id"],
+                "groupId": r["group_id"],
+                "senderId": r["sender_id"],
+                "senderCode": r["sender_code"],
+                "senderName": r["sender_name"],
+                "senderRole": r["sender_role"],
+                "msgType": r["msg_type"],
+                "content": r["content"],
+                "quizId": r["quiz_id"],
+                "quizJoinCode": r["quiz_join_code"],
+                "quizTitle": r["quiz_title"],
+                "pinned": bool(r["pinned"]),
+                "meta": meta,
+                "createdAt": r["created_at"]
+            })
+        conn.close()
+        return msgs
+
+    def post_group_message(self, group_id, sender_id, sender_code, sender_name, sender_role, msg_type="text", content="", quiz_id="", quiz_join_code="", quiz_title="", pinned=False, meta=None):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        msg_id = f"gmsg-{int(time.time() * 1000)}-{random.randint(10, 99)}"
+        cursor.execute("""
+            INSERT INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, quiz_id, quiz_join_code, quiz_title, pinned, meta_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            msg_id, group_id, sender_id, sender_code or "", sender_name,
+            (sender_role or "student").lower(), msg_type, (content or "").strip(),
+            quiz_id or "", quiz_join_code or "", quiz_title or "",
+            1 if pinned else 0, json.dumps(meta or {})
+        ))
+        conn.commit()
+        conn.close()
+        return msg_id
+
+    def toggle_pin_message(self, group_id, msg_id):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT pinned FROM group_messages WHERE id = ? AND group_id = ?", (msg_id, group_id))
+        row = cursor.fetchone()
+        if row:
+            new_val = 0 if row["pinned"] else 1
+            cursor.execute("UPDATE group_messages SET pinned = ? WHERE id = ?", (new_val, msg_id))
+            conn.commit()
+        conn.close()
+
+    def vote_group_poll(self, group_id, msg_id, user_id, option_index):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT meta_json FROM group_messages WHERE id = ? AND group_id = ?", (msg_id, group_id))
+        row = cursor.fetchone()
+        if row:
+            try:
+                meta = json.loads(row["meta_json"] or "{}")
+            except Exception:
+                meta = {}
+            votes = meta.get("votes", {})
+            votes[user_id] = option_index
+            meta["votes"] = votes
+            cursor.execute("UPDATE group_messages SET meta_json = ? WHERE id = ?", (json.dumps(meta), msg_id))
+            conn.commit()
+        conn.close()
 
     def get_admin_users_with_stats(self):
         conn = self.get_connection()
@@ -975,6 +1278,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
             self.render_result_scorecard()
         elif self.current_nav_view == "admin-panel":
             self.render_admin_panel()
+        elif self.current_nav_view == "groups-hub":
+            self.render_groups_hub()
 
     # =========================================================================
     # KEYBOARD NAVIGATION & SHORTCUTS
@@ -1082,6 +1387,18 @@ class OnlineQuizDesktopApp(ctk.CTk):
             command=lambda: self.switch_nav_view("examiner-studio")
         )
         self.tab_examiner_btn.pack(side="left", padx=3, pady=3)
+
+        self.tab_groups_btn = ctk.CTkButton(
+            self.nav_tabs_frame,
+            text="💬 Groups",
+            font=self.scaled_font(12, weight="bold"),
+            fg_color="transparent",
+            hover_color=c["bg_card_hover"],
+            text_color=c["text_secondary"],
+            corner_radius=6,
+            height=34,
+            command=lambda: self.switch_nav_view("groups-hub")
+        )
 
         self.tab_admin_btn = ctk.CTkButton(
             self.nav_tabs_frame,
@@ -1219,34 +1536,45 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 self.nav_tabs_frame.pack(side="left", padx=20, pady=12)
             role = self.logged_in_user.get("role", "student").lower()
             name = self.logged_in_user.get("full_name", "User")
+            member_code = self.logged_in_user.get("member_code")
+            if not member_code:
+                prefix = "ADM" if role == "admin" else ("TCH" if role in ("faculty", "teacher", "examiner", "instructor") else "STU")
+                member_code = f"{prefix}-1001"
+                self.logged_in_user["member_code"] = member_code
 
             if hasattr(self, "user_chip_btn"):
                 self.user_chip_btn.configure(
-                    text=f"👤 {name} ({role.title()})",
+                    text=f"👤 {name} • {member_code}",
                     fg_color=c["badge_cyan_bg"],
                     text_color=c["badge_cyan_text"]
                 )
 
             # Role-tailored Navigation tabs:
-            # - Student: Only Candidate Arena is shown (Examiner Studio is removed)
-            # - Faculty/Teacher/Examiner: Only Examiner Studio is shown (Candidate Arena is removed)
-            # - Admin: Both tabs are available
+            # - Student: Candidate Arena + Groups
+            # - Faculty/Teacher/Examiner: Examiner Studio + Groups
+            # - Admin: Candidate Arena + Examiner Studio + Groups + Admin Panel
             if hasattr(self, "tab_candidate_btn") and hasattr(self, "tab_examiner_btn"):
                 if role == "student":
                     self.tab_candidate_btn.pack(side="left", padx=3, pady=3)
                     self.tab_examiner_btn.pack_forget()
+                    if hasattr(self, "tab_groups_btn"):
+                        self.tab_groups_btn.pack(side="left", padx=3, pady=3)
                     if hasattr(self, "tab_admin_btn"):
                         self.tab_admin_btn.pack_forget()
                 elif role in ["faculty", "examiner", "teacher"]:
                     self.tab_candidate_btn.pack_forget()
                     self.tab_examiner_btn.pack(side="left", padx=3, pady=3)
                     self.tab_examiner_btn.configure(command=lambda: self.switch_nav_view("examiner-studio"))
+                    if hasattr(self, "tab_groups_btn"):
+                        self.tab_groups_btn.pack(side="left", padx=3, pady=3)
                     if hasattr(self, "tab_admin_btn"):
                         self.tab_admin_btn.pack_forget()
                 else:
                     self.tab_candidate_btn.pack(side="left", padx=3, pady=3)
                     self.tab_examiner_btn.pack(side="left", padx=3, pady=3)
                     self.tab_examiner_btn.configure(command=lambda: self.switch_nav_view("examiner-studio"))
+                    if hasattr(self, "tab_groups_btn"):
+                        self.tab_groups_btn.pack(side="left", padx=3, pady=3)
                     if hasattr(self, "tab_admin_btn"):
                         self.tab_admin_btn.pack(side="left", padx=3, pady=3)
 
@@ -1260,9 +1588,15 @@ class OnlineQuizDesktopApp(ctk.CTk):
             self.show_user_profile_modal()
 
     def handle_login_success(self, user):
-        self.logged_in_user = user
-        self.current_role = user.get("role", "student")
-        full_name = user.get("full_name", "Candidate")
+        self.logged_in_user = dict(user)
+        self.current_role = self.logged_in_user.get("role", "student")
+        if not self.logged_in_user.get("member_code"):
+            r_low = (self.current_role or "student").lower()
+            prefix = "ADM" if r_low == "admin" else ("TCH" if r_low in ("faculty", "teacher", "examiner", "instructor") else "STU")
+            self.logged_in_user["member_code"] = f"{prefix}-1001"
+        if not self.logged_in_user.get("id"):
+            self.logged_in_user["id"] = f"usr-{self.current_role}-local"
+        full_name = self.logged_in_user.get("full_name", "Candidate")
 
         if self.current_role == "student":
             self.student_name = full_name
@@ -1302,22 +1636,42 @@ class OnlineQuizDesktopApp(ctk.CTk):
 
         ctk.CTkLabel(content, text="👤 User Profile & Credentials", font=self.scaled_font(18, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=20, pady=(20, 15))
 
+        role_low = (self.logged_in_user.get("role") or "student").lower()
+        id_label = "Admin ID:" if role_low == "admin" else ("Teacher ID:" if role_low in ("faculty", "teacher", "examiner", "instructor") else "Student ID:")
+        member_code = self.logged_in_user.get("member_code") or "N/A"
+
         details = [
+            (id_label, member_code),
             ("Full Name:", self.logged_in_user.get("full_name", "")),
             ("Username:", self.logged_in_user.get("username", "")),
-            ("Role:", self.logged_in_user.get("role", "").upper()),
+            ("Role:", role_low.upper()),
             ("Department / Class:", self.logged_in_user.get("department", "General")),
-            ("User ID:", self.logged_in_user.get("id", ""))
+            ("Account UUID:", self.logged_in_user.get("id", ""))
         ]
 
         for label, val in details:
             row = ctk.CTkFrame(content, fg_color="transparent")
             row.pack(fill="x", padx=20, pady=4)
             ctk.CTkLabel(row, text=label, font=self.scaled_font(12, weight="bold"), text_color=c["text_secondary"], width=130, anchor="w").pack(side="left")
-            ctk.CTkLabel(row, text=val, font=self.scaled_font(12), text_color=c["text_primary"], anchor="w").pack(side="left")
+            ctk.CTkLabel(row, text=val, font=self.scaled_font(12, weight="bold" if label == id_label else "normal"), text_color=c["text_cyan"] if label == id_label else c["text_primary"], anchor="w").pack(side="left")
 
         btn_row = ctk.CTkFrame(content, fg_color="transparent")
         btn_row.pack(fill="x", padx=20, pady=(25, 10))
+
+        def on_copy_id():
+            self.clipboard_clear()
+            self.clipboard_append(member_code)
+            messagebox.showinfo("ID Copied", f"{id_label} '{member_code}' copied to clipboard!")
+
+        ctk.CTkButton(
+            btn_row,
+            text=f"📋 Copy {id_label.replace(':', '')}",
+            fg_color=c["btn_cyan"],
+            hover_color=c["btn_cyan_hover"],
+            text_color=c["btn_cyan_text"],
+            font=self.scaled_font(12, weight="bold"),
+            command=on_copy_id
+        ).pack(side="left", padx=(0, 8))
 
         def on_signout_click():
             modal.destroy()
@@ -1370,12 +1724,24 @@ class OnlineQuizDesktopApp(ctk.CTk):
         self.current_nav_view = view_name
 
         # Update top tab buttons
+        if hasattr(self, "tab_groups_btn"):
+            if view_name == "groups-hub":
+                self.tab_groups_btn.configure(fg_color=active_color, text_color="#ffffff", hover_color=c["accent_hover"])
+            else:
+                self.tab_groups_btn.configure(fg_color="transparent", text_color=c["text_secondary"], hover_color=c["bg_card_hover"])
+
         if view_name == "candidate-arena":
             self.tab_candidate_btn.configure(fg_color=active_color, text_color="#ffffff", hover_color=c["accent_hover"])
             self.tab_examiner_btn.configure(fg_color="transparent", text_color=c["text_secondary"], hover_color=c["bg_card_hover"])
             if hasattr(self, "tab_admin_btn"):
                 self.tab_admin_btn.configure(fg_color="transparent", text_color=c["text_secondary"], hover_color=c["bg_card_hover"])
             self.render_candidate_arena()
+        elif view_name == "groups-hub":
+            self.tab_candidate_btn.configure(fg_color="transparent", text_color=c["text_secondary"], hover_color=c["bg_card_hover"])
+            self.tab_examiner_btn.configure(fg_color="transparent", text_color=c["text_secondary"], hover_color=c["bg_card_hover"])
+            if hasattr(self, "tab_admin_btn"):
+                self.tab_admin_btn.configure(fg_color="transparent", text_color=c["text_secondary"], hover_color=c["bg_card_hover"])
+            self.render_groups_hub()
         elif view_name == "examiner-studio":
             self.tab_examiner_btn.configure(fg_color=active_color, text_color="#ffffff", hover_color=c["accent_hover"])
             self.tab_candidate_btn.configure(fg_color="transparent", text_color=c["text_secondary"], hover_color=c["bg_card_hover"])
@@ -4632,6 +4998,439 @@ class OnlineQuizDesktopApp(ctk.CTk):
         self.db.save_quiz(new_quiz)
         messagebox.showinfo("AI Generated", f"Quiz '{new_quiz['title']}' generated successfully with Code: {new_quiz['joinCode']}")
         self.render_examiner_studio()
+
+    # =========================================================================
+    # VIEW 7: CLASSROOM GROUPS / SERVERS & IN-CHAT QUIZZES
+    # =========================================================================
+    def render_groups_hub(self):
+        self.clear_workspace()
+        c = self.get_theme_colors()
+        user = self.logged_in_user or {}
+        role = (user.get("role") or "student").lower()
+        is_staff = role in ("faculty", "teacher", "examiner", "instructor", "admin")
+        member_code = user.get("member_code") or ("TCH-1001" if is_staff else "STU-1001")
+        user_id = user.get("id") or f"usr-{role}-local"
+
+        outer = ctk.CTkFrame(self.workspace, fg_color="transparent")
+        outer.pack(fill="both", expand=True, padx=28, pady=(16, 20))
+
+        # Top Hero Row
+        hdr = ctk.CTkFrame(outer, fg_color="transparent")
+        hdr.pack(fill="x", pady=(0, 12))
+        hdr_left = ctk.CTkFrame(hdr, fg_color="transparent")
+        hdr_left.pack(side="left")
+        ctk.CTkLabel(hdr_left, text="💬 Classroom Groups & In-Chat Quizzes", font=self.scaled_font(22, weight="bold"), text_color=c["text_primary"]).pack(anchor="w")
+        ctk.CTkLabel(hdr_left, text="Join a teacher's group with a code, stay connected, and take quizzes posted inside the chat.", font=self.scaled_font(12), text_color=c["text_secondary"]).pack(anchor="w")
+
+        hdr_right = ctk.CTkFrame(hdr, fg_color="transparent")
+        hdr_right.pack(side="right")
+        id_label = "Admin ID" if role == "admin" else ("Teacher ID" if is_staff else "Student ID")
+        ctk.CTkLabel(hdr_right, text=f"{id_label}: {member_code}", font=self.scaled_font(12, weight="bold"), text_color=c["badge_cyan_text"], fg_color=c["badge_cyan_bg"], corner_radius=8, padx=12, pady=6).pack(side="left", padx=(0, 10))
+        if is_staff:
+            ctk.CTkButton(hdr_right, text="+ Create Group / Server", height=36, font=self.scaled_font(12, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=self.open_create_group_dialog).pack(side="left")
+
+        # Main 2-Column Split
+        split = ctk.CTkFrame(outer, fg_color="transparent")
+        split.pack(fill="both", expand=True)
+
+        # Left Sidebar: Join & Group List
+        sidebar = ctk.CTkFrame(split, width=290, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        sidebar.pack(side="left", fill="y", padx=(0, 14))
+        sidebar.pack_propagate(False)
+
+        ctk.CTkLabel(sidebar, text="🔑 Join Group with Code", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=14, pady=(14, 4))
+        join_row = ctk.CTkFrame(sidebar, fg_color="transparent")
+        join_row.pack(fill="x", padx=14, pady=(0, 12))
+        join_entry = ctk.CTkEntry(join_row, placeholder_text="e.g. GRP-1001", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"], font=self.scaled_font(12, weight="bold"))
+        join_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
+
+        def do_join():
+            cd = join_entry.get().strip().upper()
+            if not cd:
+                messagebox.showwarning("Invite Code", "Enter a Group Invite Code (e.g. GRP-1001).")
+                return
+            ok, res = self.db.join_group_by_code(cd, user_id, member_code, user.get("full_name", "User"), role)
+            if not ok:
+                messagebox.showerror("Not Found", res)
+                return
+            self.active_group_id = res["groupId"]
+            messagebox.showinfo("Joined Group", f"Joined '{res['groupName']}'! You will stay in this group.")
+            self.render_groups_hub()
+
+        ctk.CTkButton(join_row, text="Join", width=56, height=34, font=self.scaled_font(11, weight="bold"), fg_color=c["accent_primary"], hover_color=c["accent_hover"], text_color="#ffffff", command=do_join).pack(side="left")
+
+        ctk.CTkLabel(sidebar, text="MY JOINED GROUPS", font=self.scaled_font(10, weight="bold"), text_color=c["text_dim"]).pack(anchor="w", padx=14, pady=(4, 6))
+
+        groups_scroll = ctk.CTkScrollableFrame(sidebar, fg_color="transparent")
+        groups_scroll.pack(fill="both", expand=True, padx=8, pady=(0, 10))
+
+        my_groups = self.db.get_user_groups(user_id, role)
+        active_gid = getattr(self, "active_group_id", None)
+        if not active_gid or not any(g["id"] == active_gid for g in my_groups):
+            active_gid = my_groups[0]["id"] if my_groups else None
+            self.active_group_id = active_gid
+
+        if not my_groups:
+            ctk.CTkLabel(groups_scroll, text="No groups yet.\nJoin with code GRP-1001!", font=self.scaled_font(11), text_color=c["text_secondary"], justify="center").pack(pady=30)
+        else:
+            for g in my_groups:
+                is_sel = g["id"] == active_gid
+                g_btn = ctk.CTkButton(
+                    groups_scroll,
+                    text=f"{g['name']}\n🔑 {g['inviteCode']}  •  👥 {g['memberCount']}",
+                    anchor="w",
+                    height=52,
+                    font=self.scaled_font(11, weight="bold" if is_sel else "normal"),
+                    fg_color=c["accent_primary"] if is_sel else c["bg_card_secondary"],
+                    hover_color=c["accent_hover"] if is_sel else c["bg_card_hover"],
+                    text_color="#ffffff" if is_sel else c["text_primary"],
+                    command=lambda gid=g["id"]: (setattr(self, "active_group_id", gid), self.render_groups_hub())
+                )
+                g_btn.pack(fill="x", pady=3, padx=4)
+
+        # Right Panel: Active Group Chat & Quizzes
+        chat_panel = ctk.CTkFrame(split, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        chat_panel.pack(side="left", fill="both", expand=True)
+
+        active_group = next((g for g in my_groups if g["id"] == active_gid), None)
+        if not active_group:
+            ctk.CTkLabel(chat_panel, text="💬 Select or join a classroom group to view chats & quizzes.", font=self.scaled_font(14), text_color=c["text_secondary"]).pack(expand=True)
+            return
+
+        # Group Header
+        g_hdr = ctk.CTkFrame(chat_panel, fg_color=c["bg_card_secondary"], corner_radius=0)
+        g_hdr.pack(fill="x")
+        gh_inner = ctk.CTkFrame(g_hdr, fg_color="transparent")
+        gh_inner.pack(fill="x", padx=16, pady=12)
+
+        gh_left = ctk.CTkFrame(gh_inner, fg_color="transparent")
+        gh_left.pack(side="left")
+        ctk.CTkLabel(gh_left, text=active_group["name"], font=self.scaled_font(15, weight="bold"), text_color=c["text_primary"]).pack(anchor="w")
+        ctk.CTkLabel(gh_left, text=f"{active_group['subject']}  •  Host: {active_group['teacherName']} ({active_group.get('teacherCode', 'TCH-1001')})", font=self.scaled_font(11), text_color=c["text_secondary"]).pack(anchor="w")
+
+        gh_right = ctk.CTkFrame(gh_inner, fg_color="transparent")
+        gh_right.pack(side="right")
+
+        def copy_grp_code():
+            self.clipboard_clear()
+            self.clipboard_append(active_group["inviteCode"])
+            messagebox.showinfo("Copied", f"Group Invite Code '{active_group['inviteCode']}' copied!")
+
+        ctk.CTkButton(gh_right, text=f"🔑 {active_group['inviteCode']} 📋", height=30, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=copy_grp_code).pack(side="left", padx=4)
+        ctk.CTkButton(gh_right, text="📱 QR", width=62, height=30, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=lambda g=active_group: self.open_group_qr_dialog(g)).pack(side="left", padx=4)
+        ctk.CTkButton(gh_right, text=f"👥 Members ({active_group['memberCount']})", height=30, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=lambda g=active_group: self.open_group_members_dialog(g)).pack(side="left", padx=4)
+        if active_group["teacherId"] != user_id:
+            def leave_grp():
+                if messagebox.askyesno("Leave Group", f"Leave '{active_group['name']}'?"):
+                    self.db.remove_group_member(active_group["id"], user_id)
+                    self.active_group_id = None
+                    self.render_groups_hub()
+            ctk.CTkButton(gh_right, text="🚪 Leave", width=70, height=30, font=self.scaled_font(11, weight="bold"), fg_color="#ef4444", hover_color="#dc2626", text_color="#ffffff", command=leave_grp).pack(side="left", padx=4)
+
+        msgs = self.db.get_group_messages(active_group["id"])
+        pinned = [m for m in msgs if m.get("pinned")]
+        if pinned:
+            pin_bar = ctk.CTkFrame(chat_panel, fg_color="#fef3c7" if self.current_theme == "light" else "#451a03", corner_radius=0)
+            pin_bar.pack(fill="x")
+            ctk.CTkLabel(pin_bar, text=f"📌 Pinned: {pinned[-1].get('content', '')}", font=self.scaled_font(11, weight="bold"), text_color="#92400e" if self.current_theme == "light" else "#fde68a", anchor="w").pack(fill="x", padx=16, pady=6)
+
+        # Chat Feed
+        feed_scroll = ctk.CTkScrollableFrame(chat_panel, fg_color="transparent")
+        feed_scroll.pack(fill="both", expand=True, padx=14, pady=10)
+
+        for m in msgs:
+            is_ann = m.get("msgType") == "announcement"
+            card = ctk.CTkFrame(feed_scroll, fg_color=c["bg_card_secondary"], corner_radius=10, border_width=1, border_color="#f59e0b" if is_ann else c["card_border"])
+            card.pack(fill="x", pady=4)
+            top = ctk.CTkFrame(card, fg_color="transparent")
+            top.pack(fill="x", padx=12, pady=(8, 2))
+            s_role = (m.get("senderRole") or "student").upper()
+            s_code = m.get("senderCode") or ""
+            ctk.CTkLabel(top, text=f"{m.get('senderName', 'User')}  •  {s_role}  •  {s_code}", font=self.scaled_font(11, weight="bold"), text_color=c["text_cyan"]).pack(side="left")
+            if is_staff:
+                ctk.CTkButton(top, text="📌 Unpin" if m.get("pinned") else "📌 Pin", width=62, height=22, font=self.scaled_font(9, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=lambda mid=m["id"]: (self.db.toggle_pin_message(active_group["id"], mid), self.render_groups_hub())).pack(side="right")
+
+            if m.get("msgType") == "quiz":
+                if m.get("content"):
+                    ctk.CTkLabel(card, text=m["content"], font=self.scaled_font(11), text_color=c["text_secondary"], anchor="w").pack(fill="x", padx=12, pady=(0, 4))
+                qbox = ctk.CTkFrame(card, fg_color=c["bg_card"], corner_radius=8, border_width=1, border_color=c["accent_primary"])
+                qbox.pack(fill="x", padx=12, pady=(2, 10))
+                meta = m.get("meta") or {}
+                q_info = ctk.CTkFrame(qbox, fg_color="transparent")
+                q_info.pack(side="left", fill="x", expand=True, padx=12, pady=8)
+                ctk.CTkLabel(q_info, text=f"📝 IN-CHAT QUIZ  •  CODE: {m.get('quizJoinCode', 'QZ-1001')}", font=self.scaled_font(10, weight="bold"), text_color=c["accent_primary"]).pack(anchor="w")
+                ctk.CTkLabel(q_info, text=m.get("quizTitle", "Quiz"), font=self.scaled_font(13, weight="bold"), text_color=c["text_primary"]).pack(anchor="w")
+                ctk.CTkLabel(q_info, text=f"⏱️ {meta.get('durationMinutes', 10)} mins  •  ❓ {meta.get('questionCount', '?')} Questions", font=self.scaled_font(10), text_color=c["text_secondary"]).pack(anchor="w")
+                ctk.CTkButton(qbox, text="Start Quiz ⚡", height=34, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=lambda qid=m.get("quizId", ""), qcd=m.get("quizJoinCode", ""): self.start_quiz_from_group(qid, qcd)).pack(side="right", padx=12)
+            elif m.get("msgType") == "poll":
+                ctk.CTkLabel(card, text=f"📊 {m.get('content', '')}", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"], anchor="w").pack(fill="x", padx=12, pady=(2, 6))
+                meta = m.get("meta") or {}
+                opts = meta.get("options") or []
+                votes = meta.get("votes") or {}
+                total_v = len(votes)
+                for oi, opt_txt in enumerate(opts):
+                    cnt = sum(1 for v in votes.values() if v == oi)
+                    pct = round((cnt / total_v) * 100) if total_v > 0 else 0
+                    voted = votes.get(user_id) == oi
+                    ctk.CTkButton(
+                        card,
+                        text=f"{'✅ ' if voted else ''}{opt_txt}   —   {cnt} vote(s) ({pct}%)",
+                        anchor="w",
+                        height=30,
+                        font=self.scaled_font(11, weight="bold" if voted else "normal"),
+                        fg_color=c["accent_primary"] if voted else c["bg_card"],
+                        hover_color=c["accent_hover"] if voted else c["bg_card_hover"],
+                        text_color="#ffffff" if voted else c["text_primary"],
+                        command=lambda mid=m["id"], idx=oi: (self.db.vote_group_poll(active_group["id"], mid, user_id, idx), self.render_groups_hub())
+                    ).pack(fill="x", padx=12, pady=2)
+                ctk.CTkLabel(card, text=f"{total_v} total vote(s)", font=self.scaled_font(9), text_color=c["text_dim"]).pack(anchor="w", padx=12, pady=(2, 8))
+            else:
+                ctk.CTkLabel(card, text=m.get("content", ""), font=self.scaled_font(12), text_color=c["text_primary"], wraplength=680, justify="left", anchor="w").pack(fill="x", padx=12, pady=(2, 10))
+
+        # Bottom Composer
+        comp = ctk.CTkFrame(chat_panel, fg_color=c["bg_card_secondary"], corner_radius=0)
+        comp.pack(fill="x")
+
+        if is_staff:
+            t_bar = ctk.CTkFrame(comp, fg_color="transparent")
+            t_bar.pack(fill="x", padx=14, pady=(8, 4))
+            ann_var = tk.BooleanVar(value=False)
+            ctk.CTkCheckBox(t_bar, text="📢 Post as Announcement", variable=ann_var, font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=(0, 12))
+            ctk.CTkButton(t_bar, text="📝 Post / Create Quiz in Chat", height=28, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=lambda gid=active_group["id"]: self.open_group_quiz_dialog(gid)).pack(side="left", padx=(0, 8))
+            ctk.CTkButton(t_bar, text="📊 Create Poll", height=28, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=lambda gid=active_group["id"]: self.open_group_poll_dialog(gid)).pack(side="left")
+        else:
+            ann_var = tk.BooleanVar(value=False)
+
+        msg_row = ctk.CTkFrame(comp, fg_color="transparent")
+        msg_row.pack(fill="x", padx=14, pady=(6, 12))
+        msg_in = ctk.CTkEntry(msg_row, placeholder_text="Message group or ask your teacher...", height=38, fg_color=c["bg_card"], text_color=c["text_primary"], border_color=c["card_border"], font=self.scaled_font(12))
+        msg_in.pack(side="left", fill="x", expand=True, padx=(0, 8))
+
+        def send_msg():
+            txt = msg_in.get().strip()
+            if not txt:
+                return
+            mtype = "announcement" if (is_staff and ann_var.get()) else "text"
+            self.db.post_group_message(active_group["id"], user_id, member_code, user.get("full_name", "User"), role, msg_type=mtype, content=txt)
+            self.render_groups_hub()
+
+        msg_in.bind("<Return>", lambda _: send_msg())
+        ctk.CTkButton(msg_row, text="Send ➤", width=90, height=38, font=self.scaled_font(12, weight="bold"), fg_color=c["accent_primary"], hover_color=c["accent_hover"], text_color="#ffffff", command=send_msg).pack(side="left")
+
+    def start_quiz_from_group(self, quiz_id, join_code):
+        quizzes = self.db.get_all_quizzes()
+        found = next((q for q in quizzes if q["id"] == quiz_id or (join_code and q.get("joinCode", "").upper() == join_code.upper())), None)
+        if not found:
+            messagebox.showerror("Not Found", "Could not find this quiz in the database.")
+            return
+        self.open_readiness_modal(found)
+
+    def open_create_group_dialog(self):
+        c = self.get_theme_colors()
+        user = self.logged_in_user or {}
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Create Classroom Group / Server")
+        dialog.geometry("480x380")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.configure(fg_color=c["bg_primary"])
+
+        box = ctk.CTkFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        box.pack(fill="both", expand=True, padx=20, pady=20)
+
+        ctk.CTkLabel(box, text="💬 Create Classroom Group", font=self.scaled_font(17, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18, pady=(16, 10))
+        ctk.CTkLabel(box, text="Group Name:", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18)
+        name_in = ctk.CTkEntry(box, placeholder_text="e.g. CSE-B Computer Networks", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        name_in.pack(fill="x", padx=18, pady=(4, 10))
+        ctk.CTkLabel(box, text="Subject:", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18)
+        subj_in = ctk.CTkEntry(box, placeholder_text="e.g. Computer Networks", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        subj_in.pack(fill="x", padx=18, pady=(4, 10))
+        ctk.CTkLabel(box, text="Description:", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18)
+        desc_in = ctk.CTkEntry(box, placeholder_text="Class notes & quiz instructions...", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        desc_in.pack(fill="x", padx=18, pady=(4, 16))
+
+        def create_now():
+            gname = name_in.get().strip()
+            if not gname:
+                messagebox.showwarning("Required", "Please enter a Group Name.")
+                return
+            created = self.db.create_group(gname, subj_in.get().strip(), desc_in.get().strip(), user.get("id", "usr-fac-1"), user.get("member_code", "TCH-1001"), user.get("full_name", "Teacher"))
+            self.active_group_id = created["id"]
+            dialog.destroy()
+            messagebox.showinfo("Group Created", f"Group '{gname}' created!\nInvite Code: {created['inviteCode']}")
+            self.render_groups_hub()
+
+        ctk.CTkButton(box, text="Create Group 🚀", height=38, font=self.scaled_font(12, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=create_now).pack(fill="x", padx=18)
+
+    def open_group_members_dialog(self, group):
+        c = self.get_theme_colors()
+        user = self.logged_in_user or {}
+        role = (user.get("role") or "student").lower()
+        is_staff = role in ("faculty", "teacher", "examiner", "instructor", "admin")
+        dialog = ctk.CTkToplevel(self)
+        dialog.title(f"Members — {group['name']}")
+        dialog.geometry("500x440")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.configure(fg_color=c["bg_primary"])
+
+        scroll = ctk.CTkScrollableFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        scroll.pack(fill="both", expand=True, padx=20, pady=20)
+        ctk.CTkLabel(scroll, text=f"👥 {group['name']} ({len(group.get('members', []))} Members)", font=self.scaled_font(15, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=(4, 10))
+
+        for m in group.get("members", []):
+            row = ctk.CTkFrame(scroll, fg_color=c["bg_card_secondary"], corner_radius=8)
+            row.pack(fill="x", pady=4)
+            is_host = m["userId"] == group["teacherId"]
+            ctk.CTkLabel(row, text=f"{m['fullName']} {'👑' if is_host else ''}  •  {m['role'].upper()}  •  {m.get('memberCode', 'N/A')}", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(side="left", padx=12, pady=10)
+            if is_staff and not is_host and m["userId"] != user.get("id"):
+                ctk.CTkButton(row, text="Remove", width=68, height=26, font=self.scaled_font(10, weight="bold"), fg_color="#ef4444", hover_color="#dc2626", text_color="#ffffff", command=lambda uid=m["userId"]: (self.db.remove_group_member(group["id"], uid), dialog.destroy(), self.render_groups_hub())).pack(side="right", padx=10)
+
+    def open_group_qr_dialog(self, group):
+        c = self.get_theme_colors()
+        dialog = ctk.CTkToplevel(self)
+        dialog.title(f"Group QR — {group['inviteCode']}")
+        dialog.geometry("420x440")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.configure(fg_color=c["bg_primary"])
+
+        box = ctk.CTkFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        box.pack(fill="both", expand=True, padx=20, pady=20)
+
+        share_url = f"https://vanshika071417.github.io/Online_Quiz_System/?group={quote(group['inviteCode'])}"
+        ctk.CTkLabel(box, text=f"📱 {group['name']}", font=self.scaled_font(15, weight="bold"), text_color=c["text_primary"]).pack(pady=(16, 2))
+        ctk.CTkLabel(box, text=f"Invite Code: {group['inviteCode']}", font=self.scaled_font(12, weight="bold"), text_color=c["text_cyan"]).pack(pady=(0, 10))
+
+        qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=3)
+        qr.add_data(share_url)
+        qr.make(fit=True)
+        pil_img = qr.make_image(fill_color="#0f172a", back_color="#ffffff").convert("RGB")
+        ctk_img = ctk.CTkImage(light_image=pil_img, dark_image=pil_img, size=(200, 200))
+        lbl = ctk.CTkLabel(box, text="", image=ctk_img)
+        lbl.image = ctk_img
+        lbl.pack(pady=6)
+
+        ctk.CTkButton(box, text="📋 Copy Invite Link", height=34, font=self.scaled_font(11, weight="bold"), fg_color=c["accent_primary"], hover_color=c["accent_hover"], text_color="#ffffff", command=lambda: (self.clipboard_clear(), self.clipboard_append(share_url), messagebox.showinfo("Copied", share_url))).pack(pady=(10, 14))
+
+    def open_group_quiz_dialog(self, group_id):
+        c = self.get_theme_colors()
+        user = self.logged_in_user or {}
+        quizzes = self.db.get_all_quizzes()
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Post / Create Quiz in Group Chat")
+        dialog.geometry("560x520")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.configure(fg_color=c["bg_primary"])
+
+        scroll = ctk.CTkScrollableFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        scroll.pack(fill="both", expand=True, padx=20, pady=20)
+        ctk.CTkLabel(scroll, text="📝 Post or Quick-Create Quiz in Chat", font=self.scaled_font(16, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=(0, 10))
+
+        mode_var = tk.StringVar(value="existing")
+        ctk.CTkRadioButton(scroll, text="Pick an existing quiz", variable=mode_var, value="existing", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=2)
+        quiz_opts = [f"{q.get('joinCode', 'QZ')}: {q['title']}" for q in quizzes] or ["No quizzes"]
+        quiz_menu = ctk.CTkOptionMenu(scroll, values=quiz_opts, height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], button_color=c["card_border"])
+        quiz_menu.pack(fill="x", pady=(2, 12))
+
+        ctk.CTkRadioButton(scroll, text="Quick-Create a new quiz & post to chat", variable=mode_var, value="quick", font=self.scaled_font(12, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", pady=2)
+        qt_in = ctk.CTkEntry(scroll, placeholder_text="New Quiz Title (e.g. Pop Quiz: OSI Model)", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        qt_in.pack(fill="x", pady=4)
+        qq_in = ctk.CTkEntry(scroll, placeholder_text="Question 1 prompt...", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        qq_in.pack(fill="x", pady=4)
+        qa_in = ctk.CTkEntry(scroll, placeholder_text="Correct Option (A)", height=32, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        qa_in.pack(fill="x", pady=3)
+        qb_in = ctk.CTkEntry(scroll, placeholder_text="Option B", height=32, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        qb_in.pack(fill="x", pady=3)
+
+        ctk.CTkLabel(scroll, text="Chat Note (Optional):", font=self.scaled_font(11, weight="bold"), text_color=c["text_secondary"]).pack(anchor="w", pady=(10, 2))
+        note_in = ctk.CTkEntry(scroll, placeholder_text="e.g. Complete before 8 PM!", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        note_in.pack(fill="x", pady=(0, 14))
+
+        def post_now():
+            chosen = None
+            if mode_var.get() == "existing":
+                sel_code = quiz_menu.get().split(":")[0].strip().upper()
+                chosen = next((q for q in quizzes if q.get("joinCode", "").upper() == sel_code), quizzes[0] if quizzes else None)
+            else:
+                t = qt_in.get().strip()
+                qp = qq_in.get().strip()
+                if not t or not qp:
+                    messagebox.showwarning("Required", "Enter a Quiz Title and Question.")
+                    return
+                chosen = {
+                    "id": f"quiz-grp-{int(time.time())}",
+                    "joinCode": f"QZ-{random.randint(1000, 9999)}",
+                    "title": t,
+                    "category": "Group Quiz",
+                    "description": "Created inside group chat.",
+                    "durationMinutes": 10,
+                    "passingScore": 70,
+                    "teacherName": user.get("full_name", self.teacher_name),
+                    "tags": ["Group"],
+                    "questions": [{
+                        "id": "q-1",
+                        "text": qp,
+                        "code": None,
+                        "options": [qa_in.get().strip() or "Option A", qb_in.get().strip() or "Option B", "Option C", "Option D"],
+                        "correct": 0,
+                        "explanation": "Created inside Group Chat."
+                    }]
+                }
+                self.db.save_quiz(chosen)
+            if not chosen:
+                return
+            self.db.post_group_message(
+                group_id, user.get("id", "usr-fac-1"), user.get("member_code", "TCH-1001"),
+                user.get("full_name", self.teacher_name), user.get("role", "faculty"),
+                msg_type="quiz", content=note_in.get().strip() or "New Quiz Assigned! Click Start Quiz below.",
+                quiz_id=chosen["id"], quiz_join_code=chosen.get("joinCode", "QZ-1001"), quiz_title=chosen["title"],
+                meta={"durationMinutes": chosen.get("durationMinutes", 10), "questionCount": len(chosen.get("questions", [])), "passingScore": chosen.get("passingScore", 70)}
+            )
+            dialog.destroy()
+            self.render_groups_hub()
+
+        ctk.CTkButton(scroll, text="Post Quiz to Chat 🚀", height=38, font=self.scaled_font(12, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=post_now).pack(fill="x")
+
+    def open_group_poll_dialog(self, group_id):
+        c = self.get_theme_colors()
+        user = self.logged_in_user or {}
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Create In-Chat Poll")
+        dialog.geometry("460x380")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.configure(fg_color=c["bg_primary"])
+
+        box = ctk.CTkFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        box.pack(fill="both", expand=True, padx=20, pady=20)
+        ctk.CTkLabel(box, text="📊 Create Poll", font=self.scaled_font(16, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18, pady=(14, 8))
+        pq_in = ctk.CTkEntry(box, placeholder_text="Poll Question (e.g. Preferred quiz slot?)", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        pq_in.pack(fill="x", padx=18, pady=4)
+        p1_in = ctk.CTkEntry(box, placeholder_text="Option 1", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        p1_in.pack(fill="x", padx=18, pady=4)
+        p2_in = ctk.CTkEntry(box, placeholder_text="Option 2", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        p2_in.pack(fill="x", padx=18, pady=4)
+        p3_in = ctk.CTkEntry(box, placeholder_text="Option 3 (Optional)", height=34, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        p3_in.pack(fill="x", padx=18, pady=(4, 14))
+
+        def post_poll():
+            q = pq_in.get().strip()
+            opts = [p1_in.get().strip(), p2_in.get().strip(), p3_in.get().strip()]
+            opts = [o for o in opts if o]
+            if not q or len(opts) < 2:
+                messagebox.showwarning("Required", "Enter a poll question and at least 2 options.")
+                return
+            self.db.post_group_message(
+                group_id, user.get("id", "usr-fac-1"), user.get("member_code", "TCH-1001"),
+                user.get("full_name", self.teacher_name), user.get("role", "faculty"),
+                msg_type="poll", content=q, meta={"options": opts, "votes": {}}
+            )
+            dialog.destroy()
+            self.render_groups_hub()
+
+        ctk.CTkButton(box, text="Post Poll 📊", height=38, font=self.scaled_font(12, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=post_poll).pack(fill="x", padx=18)
 
     # =========================================================================
     # ANTI-CHEAT LISTENER (WINDOW BLUR DETECTION)

@@ -28,7 +28,8 @@ Both the **Web PWA** ([index.html](index.html) + [assets/js/](assets/js/)) and t
 
 | Feature Area | Web App (PWA / GitHub Pages) | Desktop App (CustomTkinter) |
 |---|---|---|
-| **Auth & Roles** | Sign In, Register, Student / Faculty / Admin RBAC | Sign In, Register, Student / Faculty / Admin RBAC |
+| **Auth & Roles** | Sign In, Register, Student / Faculty / Admin RBAC + unique `STU-XXXX` / `TCH-XXXX` / `ADM-XXXX` IDs | Sign In, Register, Student / Faculty / Admin RBAC + unique `STU-XXXX` / `TCH-XXXX` / `ADM-XXXX` IDs |
+| **Classroom Groups & Chat** | Create/join class groups (`GRP-XXXX`), Group QR, Member IDs, pinned notices, live polls, in-chat Quiz creation & 1-click Start Quiz | Create/join class groups (`GRP-XXXX`), Group QR, Member IDs, pinned notices, live polls, in-chat Quiz creation & 1-click Start Quiz |
 | **Student Lobby** | Search quizzes, Leaderboard & Attempt History, join via 6-char code or QR deep-link | Search quizzes, Leaderboard & Attempt History, join via 6-char code or pasted QR URL |
 | **Live Exam & Anti-Cheat** | Timed exam, shuffle toggle, live progress bar, hotkeys, palette, review flags, blur tracking | Timed exam, shuffle toggle, live progress bar, hotkeys, palette, review flags, focus tracking |
 | **Result Scorecard** | Score, Attempted count, Violations, Certificate, Answer Review | Score, Attempted count, Violations, Certificate PNG, Answer Review |

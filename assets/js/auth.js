@@ -14,7 +14,8 @@
       password: "admin123",
       role: "admin",
       full_name: "System Administrator",
-      department: "Operations & Quality Assurance"
+      department: "Operations & Quality Assurance",
+      member_code: "ADM-1001"
     },
     {
       id: "usr-fac-1",
@@ -22,7 +23,8 @@
       password: "faculty123",
       role: "faculty",
       full_name: "Prof. Alan Turing",
-      department: "Computer Science & Engineering"
+      department: "Computer Science & Engineering",
+      member_code: "TCH-1001"
     },
     {
       id: "usr-stu-1",
@@ -30,9 +32,23 @@
       password: "student123",
       role: "student",
       full_name: "Alex Mercer",
-      department: "B.Tech CSE - 2026"
+      department: "B.Tech CSE - 2026",
+      member_code: "STU-1001"
     }
   ];
+
+  function getIdPrefixForRole(role) {
+    const r = (role || "student").toLowerCase();
+    if (r === "admin") return "ADM";
+    if (r === "faculty" || r === "teacher" || r === "instructor" || r === "examiner") return "TCH";
+    return "STU";
+  }
+
+  function generateMemberCode(role) {
+    const prefix = getIdPrefixForRole(role);
+    const num = Math.floor(1002 + Math.random() * 8998);
+    return `${prefix}-${num}`;
+  }
 
   class AuthManager {
     constructor() {
@@ -40,12 +56,22 @@
       this.init();
     }
 
+    ensureMemberCode(user) {
+      if (!user) return user;
+      if (!user.member_code) {
+        const demoMatch = DEMO_USERS.find(d => d.username === (user.username || "").toLowerCase());
+        user.member_code = demoMatch ? demoMatch.member_code : generateMemberCode(user.role);
+      }
+      return user;
+    }
+
     init() {
       // Restore active session from localStorage
       try {
         const stored = localStorage.getItem("quizsphere_user");
         if (stored) {
-          this.currentUser = JSON.parse(stored);
+          this.currentUser = this.ensureMemberCode(JSON.parse(stored));
+          localStorage.setItem("quizsphere_user", JSON.stringify(this.currentUser));
         }
       } catch (e) {
         console.warn("Failed to parse cached user session:", e);
@@ -107,7 +133,8 @@
           username: match.username,
           role: match.role.toLowerCase(),
           full_name: match.full_name,
-          department: match.department || "General"
+          department: match.department || "General",
+          member_code: match.member_code || generateMemberCode(match.role)
         };
         this.setSession(sessionUser);
         return sessionUser;
@@ -180,7 +207,8 @@
         password,
         role,
         full_name: fullName,
-        department
+        department,
+        member_code: generateMemberCode(role)
       };
 
       localRegistered.push(newUser);
@@ -191,16 +219,17 @@
         username: newUser.username,
         role: newUser.role,
         full_name: newUser.full_name,
-        department: newUser.department
+        department: newUser.department,
+        member_code: newUser.member_code
       };
       this.setSession(sessionUser);
       return sessionUser;
     }
 
     setSession(user) {
-      this.currentUser = user;
+      this.currentUser = this.ensureMemberCode(user);
       try {
-        localStorage.setItem("quizsphere_user", JSON.stringify(user));
+        localStorage.setItem("quizsphere_user", JSON.stringify(this.currentUser));
       } catch (e) {
         console.error("Could not cache user session:", e);
       }
@@ -223,6 +252,7 @@
       const navRoleSwitcher = document.getElementById("navRoleSwitcher");
       const tabBtnStudent = document.getElementById("tabBtnStudent");
       const tabBtnExaminer = document.getElementById("tabBtnExaminer");
+      const tabBtnGroups = document.getElementById("tabBtnGroups");
       const tabBtnAdmin = document.getElementById("tabBtnAdmin");
       const navUserChip = document.getElementById("navUserChip");
       const navLogoutBtn = document.getElementById("navLogoutBtn");
@@ -230,6 +260,7 @@
       if (!this.currentUser) {
         // Logged Out State
         if (navRoleSwitcher) navRoleSwitcher.style.display = "none";
+        if (tabBtnGroups) tabBtnGroups.style.display = "none";
         if (tabBtnAdmin) tabBtnAdmin.style.display = "none";
         if (navLogoutBtn) navLogoutBtn.style.display = "none";
         if (navUserChip) {
@@ -239,17 +270,20 @@
         }
       } else {
         // Logged In State
+        this.ensureMemberCode(this.currentUser);
         const role = (this.currentUser.role || "student").toLowerCase();
         const name = this.currentUser.full_name || "User";
+        const memberCode = this.currentUser.member_code || "";
 
         if (navRoleSwitcher) navRoleSwitcher.style.display = "flex";
         if (navLogoutBtn) navLogoutBtn.style.display = "inline-flex";
+        if (tabBtnGroups) tabBtnGroups.style.display = "inline-flex";
 
         if (navUserChip) {
           const roleDisplay = role.charAt(0).toUpperCase() + role.slice(1);
-          navUserChip.innerHTML = `<span>👤</span> <span class="tab-text">${name} (${roleDisplay})</span>`;
+          navUserChip.innerHTML = `<span>👤</span> <span class="tab-text">${name} • ${memberCode}</span>`;
           navUserChip.className = "access-btn badge-cyan";
-          navUserChip.title = "View User Profile & Credentials";
+          navUserChip.title = `${name} (${roleDisplay}) — ID: ${memberCode}`;
         }
 
         // Role-tailored Navigation Tabs:
@@ -283,14 +317,22 @@
         window.switchView("login");
         return;
       }
+      this.ensureMemberCode(this.currentUser);
       const modal = document.getElementById("userProfileModal");
       if (!modal) return;
+
+      const role = (this.currentUser.role || "student").toLowerCase();
+      const idLabel = role === "admin" ? "Admin ID" : ((role === "faculty" || role === "teacher" || role === "examiner" || role === "instructor") ? "Teacher ID" : "Student ID");
 
       document.getElementById("profileFullName").textContent = this.currentUser.full_name || "—";
       document.getElementById("profileUsername").textContent = this.currentUser.username || "—";
       document.getElementById("profileRole").textContent = (this.currentUser.role || "STUDENT").toUpperCase();
       document.getElementById("profileDept").textContent = this.currentUser.department || "General";
       document.getElementById("profileUserId").textContent = this.currentUser.id || "—";
+      const codeLabelEl = document.getElementById("profileMemberCodeLabel");
+      const codeValEl = document.getElementById("profileMemberCode");
+      if (codeLabelEl) codeLabelEl.textContent = idLabel;
+      if (codeValEl) codeValEl.textContent = this.currentUser.member_code || "—";
 
       modal.classList.add("open");
     }

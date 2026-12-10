@@ -51,30 +51,41 @@ window.switchView = function(viewName) {
   // Update navbar role tabs
   const studentBtn = document.getElementById("tabBtnStudent");
   const examinerBtn = document.getElementById("tabBtnExaminer");
+  const groupsBtn = document.getElementById("tabBtnGroups");
   const adminBtn = document.getElementById("tabBtnAdmin");
 
   if (viewName === "student-lobby" || viewName === "exam-arena" || viewName === "result") {
     studentBtn?.classList.add("active");
     examinerBtn?.classList.remove("active");
+    groupsBtn?.classList.remove("active");
     adminBtn?.classList.remove("active");
   } else if (viewName === "examiner" || viewName === "builder") {
     examinerBtn?.classList.add("active");
     studentBtn?.classList.remove("active");
+    groupsBtn?.classList.remove("active");
     adminBtn?.classList.remove("active");
     if (viewName === "examiner" && window.examinerStudio) {
       window.examinerStudio.renderQuizCatalog();
       window.examinerStudio.loadSubmissionsRoster();
     }
+  } else if (viewName === "groups") {
+    groupsBtn?.classList.add("active");
+    studentBtn?.classList.remove("active");
+    examinerBtn?.classList.remove("active");
+    adminBtn?.classList.remove("active");
+    window.groupsManager?.init();
   } else if (viewName === "admin-panel") {
     adminBtn?.classList.add("active");
     studentBtn?.classList.remove("active");
     examinerBtn?.classList.remove("active");
+    groupsBtn?.classList.remove("active");
     if (window.adminPanel) {
       window.adminPanel.loadAllData();
     }
   } else if (viewName === "login") {
     studentBtn?.classList.remove("active");
     examinerBtn?.classList.remove("active");
+    groupsBtn?.classList.remove("active");
     adminBtn?.classList.remove("active");
   }
 
@@ -147,7 +158,8 @@ window.quickLoginDemo = async function(username, password) {
       window.switchView("student-lobby");
       window.checkPendingQrQuiz?.();
     }
-    window.showToast?.(`Welcome back, ${user.full_name} (${user.role.toUpperCase()})!`, "success");
+    window.checkPendingGroupInvite?.();
+    window.showToast?.(`Welcome back, ${user.full_name}! ID: ${user.member_code || user.role.toUpperCase()}`, "success");
   } catch (err) {
     if (statusMsg) {
       statusMsg.style.color = "#ef4444";
@@ -181,7 +193,8 @@ window.handleWebSignInSubmit = async function(e) {
       window.switchView("student-lobby");
       window.checkPendingQrQuiz?.();
     }
-    window.showToast?.(`Welcome back, ${user.full_name}!`, "success");
+    window.checkPendingGroupInvite?.();
+    window.showToast?.(`Welcome back, ${user.full_name}! ID: ${user.member_code || ""}`, "success");
   } catch (err) {
     if (statusMsg) {
       statusMsg.style.color = "#ef4444";
@@ -218,7 +231,8 @@ window.handleWebRegisterSubmit = async function(e) {
       window.switchView("student-lobby");
       window.checkPendingQrQuiz?.();
     }
-    window.showToast?.(`Account registered successfully! Welcome, ${user.full_name}.`, "success");
+    window.checkPendingGroupInvite?.();
+    window.showToast?.(`Account registered! Welcome, ${user.full_name} (${user.member_code || ""}).`, "success");
   } catch (err) {
     if (statusMsg) {
       statusMsg.style.color = "#ef4444";
@@ -794,18 +808,32 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Capture QR code deep-link parameters (?code=QZ-XXXX&student=Name)
+  // Capture QR code deep-link parameters (?code=QZ-XXXX&student=Name or ?group=GRP-XXXX)
   const urlParams = new URLSearchParams(window.location.search);
   const qrCodeParam = (urlParams.get("code") || "").trim().toUpperCase();
   const qrStudentParam = (urlParams.get("student") || "").trim();
+  const groupCodeParam = (urlParams.get("group") || "").trim().toUpperCase();
   if (qrCodeParam) {
     sessionStorage.setItem("pending_qr_code", qrCodeParam);
     if (qrStudentParam) {
       sessionStorage.setItem("pending_qr_student", qrStudentParam);
     }
+  }
+  if (groupCodeParam) {
+    sessionStorage.setItem("pending_group_code", groupCodeParam);
+  }
+  if (qrCodeParam || groupCodeParam) {
     const cleanUrl = window.location.pathname + window.location.hash;
     window.history.replaceState({}, document.title, cleanUrl);
   }
+
+  window.checkPendingGroupInvite = async function() {
+    const pendingGroup = sessionStorage.getItem("pending_group_code");
+    if (!pendingGroup || !window.groupsManager) return;
+    sessionStorage.removeItem("pending_group_code");
+    window.switchView("groups");
+    await window.groupsManager.joinGroupByCode(pendingGroup);
+  };
 
   // Initialize Authentication State & View Session
   if (window.authManager) {
@@ -815,10 +843,14 @@ document.addEventListener("DOMContentLoaded", () => {
       window.switchView("login");
       if (qrCodeParam) {
         window.showToast?.(`Sign in as a student to start QR Quiz (${qrCodeParam}).`, "info");
+      } else if (groupCodeParam) {
+        window.showToast?.(`Sign in to join Group (${groupCodeParam}).`, "info");
       }
     } else {
       const role = (user.role || "student").toLowerCase();
-      if (role === "admin") {
+      if (groupCodeParam) {
+        window.checkPendingGroupInvite();
+      } else if (role === "admin") {
         window.switchView("admin-panel");
       } else if (role === "faculty" || role === "instructor" || role === "examiner" || role === "teacher") {
         window.switchView("examiner");

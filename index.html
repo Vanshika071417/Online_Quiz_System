@@ -17,11 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   
   <!-- Styles -->
-  <link rel="stylesheet" href="./assets/css/variables.css?v=4.6">
-  <link rel="stylesheet" href="./assets/css/main.css?v=4.6">
-  <link rel="stylesheet" href="./assets/css/components.css?v=4.6">
-  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.6">
-  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.6">
+  <link rel="stylesheet" href="./assets/css/variables.css?v=4.7">
+  <link rel="stylesheet" href="./assets/css/main.css?v=4.7">
+  <link rel="stylesheet" href="./assets/css/components.css?v=4.7">
+  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.7">
+  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.7">
 </head>
 <body>
 
@@ -48,6 +48,9 @@
         </button>
         <button id="tabBtnExaminer" class="role-tab-btn" onclick="switchView('examiner'); examinerStudio.init();">
           <span>🛠️</span><span class="tab-text">Examiner Studio</span>
+        </button>
+        <button id="tabBtnGroups" class="role-tab-btn" style="display: none;" onclick="switchView('groups')">
+          <span>💬</span><span class="tab-text">Groups</span>
         </button>
         <button id="tabBtnAdmin" class="role-tab-btn" style="display: none;" onclick="switchView('admin-panel')">
           <span>🛡️</span><span class="tab-text">Admin Panel</span>
@@ -628,6 +631,86 @@
       </div>
     </section>
  
+    <!-- 4.5 CLASSROOM GROUPS / SERVERS & IN-CHAT QUIZZES -->
+    <section id="view-groups" class="view-section">
+      <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+          <span class="badge badge-indigo" style="margin-bottom: 0.4rem;">Classroom Servers &amp; Live Chat</span>
+          <h1 style="font-size: 2rem; font-weight: 800; color: var(--text-main); letter-spacing: -0.02em;">Groups &amp; Class Channels</h1>
+          <p style="color: var(--text-muted); font-size: 0.92rem;">Join a teacher's group with an invite code, stay connected, and take quizzes posted directly inside the chat.</p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <span id="groupsMyIdBadge" class="badge badge-cyan" style="font-family: var(--font-mono); font-size: 0.8rem; padding: 0.4rem 0.75rem;">ID: —</span>
+          <button id="btnOpenCreateGroupModal" class="btn btn-cyan btn-sm" style="display: none;" onclick="groupsManager.openCreateGroupModal()">
+            + Create Group / Server
+          </button>
+        </div>
+      </div>
+
+      <div class="groups-shell">
+        <!-- Left Sidebar: My Groups + Join by Code -->
+        <aside class="card groups-sidebar">
+          <div style="margin-bottom: 0.85rem;">
+            <label class="form-label" style="font-size: 0.78rem; margin-bottom: 0.35rem;">🔑 Join a Group with Code</label>
+            <div style="display: flex; gap: 0.4rem;">
+              <input type="text" id="joinGroupCodeInput" class="form-input" placeholder="e.g. GRP-1001" style="text-transform: uppercase; font-weight: 700; font-size: 0.85rem;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="groupsManager.joinGroupByCode()">Join</button>
+            </div>
+          </div>
+          <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); letter-spacing: 0.05em; margin-bottom: 0.5rem;">
+            My Joined Groups
+          </div>
+          <div id="groupsSidebarList" class="groups-sidebar-list">
+            <!-- Populated by groups.js -->
+          </div>
+        </aside>
+
+        <!-- Right Workspace: Active Group Chat + In-Chat Quizzes -->
+        <div class="card groups-workspace">
+          <div id="groupWorkspaceEmpty" style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted);">
+            <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">💬</div>
+            <h3 style="color: var(--text-main); margin-bottom: 0.4rem;">Select or Join a Classroom Group</h3>
+            <p style="font-size: 0.9rem;">Enter a group invite code (try <code>GRP-1001</code>) on the left to enter the class server.</p>
+          </div>
+
+          <div id="groupWorkspaceActive" style="display: none; flex-direction: column; height: 100%; min-height: 480px;">
+            <!-- Group Header -->
+            <div class="groups-chat-header">
+              <div>
+                <h2 id="activeGroupName" style="font-size: 1.25rem; font-weight: 800; color: var(--text-main); margin: 0;">Group Name</h2>
+                <div id="activeGroupMeta" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem;">Subject &bull; Teacher</div>
+              </div>
+              <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;">
+                <button id="activeGroupInviteBadge" type="button" class="btn btn-secondary btn-sm" onclick="groupsManager.copyActiveInviteCode()" title="Copy Invite Code">🔑 GRP-1001 📋</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="groupsManager.openGroupQrModal()">📱 QR</button>
+                <button id="activeGroupMembersBtn" type="button" class="btn btn-secondary btn-sm" onclick="groupsManager.openMembersModal()">👥 Members</button>
+                <button id="activeGroupLeaveBtn" type="button" class="btn btn-danger btn-sm" onclick="groupsManager.leaveActiveGroup()">🚪 Leave</button>
+              </div>
+            </div>
+
+            <!-- Pinned Announcements Bar -->
+            <div id="groupPinnedBar" class="group-pinned-bar" style="display: none;"></div>
+
+            <!-- Chat Stream -->
+            <div id="groupChatFeed" class="group-chat-feed"></div>
+
+            <!-- Composer -->
+            <div class="group-composer-box">
+              <div id="groupTeacherComposerTools" style="display: none; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+                <button id="btnToggleAnnouncementMode" type="button" class="btn btn-secondary btn-sm" onclick="groupsManager.toggleAnnouncementMode()">📢 Announcement</button>
+                <button type="button" class="btn btn-cyan btn-sm" onclick="groupsManager.openGroupQuizModal()">📝 Post / Create Quiz in Chat</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="groupsManager.openGroupPollModal()">📊 Create Poll</button>
+              </div>
+              <form onsubmit="groupsManager.sendChatMessage(event)" style="display: flex; gap: 0.5rem; align-items: center;">
+                <input type="text" id="groupChatInput" class="form-input" placeholder="Message group or ask your teacher..." style="flex: 1;">
+                <button type="submit" class="btn btn-primary">Send ➤</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 5. ENTERPRISE ADMIN COMMAND CENTER & ANALYTICS -->
     <section id="view-admin-panel" class="view-section">
       <!-- Section Header -->
@@ -983,7 +1066,14 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.85rem; margin-bottom: 1.25rem;">
+          <div class="card" style="padding: 0.9rem; background: var(--bg-tertiary);">
+            <div id="profileMemberCodeLabel" style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Student / Teacher ID</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
+              <div id="profileMemberCode" style="font-size: 1.05rem; font-family: var(--font-mono); font-weight: 800; color: var(--accent-cyan);">STU-1001</div>
+              <button type="button" class="btn btn-secondary btn-sm" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;" onclick="navigator.clipboard.writeText(document.getElementById('profileMemberCode').textContent); window.showToast?.('ID copied to clipboard!', 'success');">📋 Copy</button>
+            </div>
+          </div>
           <div class="card" style="padding: 0.9rem; background: var(--bg-tertiary);">
             <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Department / Program</div>
             <div id="profileDept" style="font-size: 0.95rem; font-weight: 600; color: var(--text-main);">Computer Science</div>
@@ -1103,6 +1193,198 @@
     </div>
   </div>
 
+  <!-- 10. Create Group / Server Modal -->
+  <div id="createGroupModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title">💬 Create Classroom Group / Server</h3>
+        <button class="modal-close" onclick="groupsManager.closeCreateGroupModal()">✕</button>
+      </div>
+      <form onsubmit="groupsManager.submitCreateGroup(event)">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Group / Server Name</label>
+            <input type="text" id="createGroupNameInput" class="form-input" placeholder="e.g. CSE-B Distributed Systems" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Subject / Course</label>
+            <input type="text" id="createGroupSubjectInput" class="form-input" placeholder="e.g. Computer Networks">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Description</label>
+            <textarea id="createGroupDescInput" class="form-textarea" placeholder="Class rules, schedule, or syllabus notes..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="groupsManager.closeCreateGroupModal()">Cancel</button>
+          <button type="submit" class="btn btn-cyan">Create Group 🚀</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 11. Teacher Post / Create Quiz inside Group Chat Modal -->
+  <div id="groupQuizModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 class="modal-title">📝 Post Quiz in Group Chat</h3>
+        <button class="modal-close" onclick="groupsManager.closeGroupQuizModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 1rem;">
+          <button id="groupQuizTab-existing" type="button" class="btn btn-cyan btn-sm" onclick="groupsManager.switchGroupQuizTab('existing')">📚 Pick Existing Quiz</button>
+          <button id="groupQuizTab-quick" type="button" class="btn btn-secondary btn-sm" onclick="groupsManager.switchGroupQuizTab('quick')">⚡ Quick-Create Quiz</button>
+          <button id="groupQuizTab-ai" type="button" class="btn btn-secondary btn-sm" onclick="groupsManager.switchGroupQuizTab('ai')">🤖 AI-Generate &amp; Post</button>
+        </div>
+
+        <div id="groupQuizPanel-existing">
+          <div class="form-group">
+            <label class="form-label">Select Quiz from Studio</label>
+            <select id="groupExistingQuizSelect" class="form-select"></select>
+          </div>
+        </div>
+
+        <div id="groupQuizPanel-quick" style="display: none;">
+          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
+            <div class="form-group">
+              <label class="form-label">Quiz Title</label>
+              <input type="text" id="gqQuickTitle" class="form-input" placeholder="e.g. Pop Quiz: TCP/IP">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Duration (Mins)</label>
+              <input type="number" id="gqQuickDuration" class="form-input" value="10" min="1">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Question Prompt</label>
+            <input type="text" id="gqQuickQuestion" class="form-input" placeholder="Enter question...">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
+            <input type="text" id="gqQuickOptA" class="form-input" placeholder="Option A">
+            <input type="text" id="gqQuickOptB" class="form-input" placeholder="Option B">
+            <input type="text" id="gqQuickOptC" class="form-input" placeholder="Option C">
+            <input type="text" id="gqQuickOptD" class="form-input" placeholder="Option D">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Correct Option</label>
+            <select id="gqQuickCorrect" class="form-select">
+              <option value="0">Option A</option>
+              <option value="1">Option B</option>
+              <option value="2">Option C</option>
+              <option value="3">Option D</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="groupQuizPanel-ai" style="display: none;">
+          <div class="form-group">
+            <label class="form-label">Subject / Topic</label>
+            <input type="text" id="gqAiTopic" class="form-input" placeholder="e.g. Operating Systems Scheduling">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="form-group">
+              <label class="form-label">Questions</label>
+              <select id="gqAiCount" class="form-select">
+                <option value="3">3 Questions</option>
+                <option value="5" selected>5 Questions</option>
+                <option value="8">8 Questions</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Difficulty</label>
+              <select id="gqAiDiff" class="form-select">
+                <option value="Beginner">Beginner</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Advanced">Advanced</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Message Note in Chat (Optional)</label>
+          <input type="text" id="groupQuizNoteInput" class="form-input" placeholder="e.g. Complete this quiz before 8 PM!">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="groupsManager.closeGroupQuizModal()">Cancel</button>
+        <button type="button" class="btn btn-cyan" onclick="groupsManager.submitGroupQuizPost()">Post Quiz to Chat 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12. Group Poll Modal -->
+  <div id="groupPollModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title">📊 Create In-Chat Poll</h3>
+        <button class="modal-close" onclick="groupsManager.closeGroupPollModal()">✕</button>
+      </div>
+      <form onsubmit="groupsManager.submitGroupPoll(event)">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">Poll Question</label>
+            <input type="text" id="groupPollQuestion" class="form-input" placeholder="e.g. Preferred time for tomorrow's quiz?" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Option 1</label>
+            <input type="text" id="groupPollOpt1" class="form-input" placeholder="e.g. 10:00 AM" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Option 2</label>
+            <input type="text" id="groupPollOpt2" class="form-input" placeholder="e.g. 4:00 PM" required>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">Option 3 (Optional)</label>
+            <input type="text" id="groupPollOpt3" class="form-input" placeholder="e.g. 8:00 PM">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="groupsManager.closeGroupPollModal()">Cancel</button>
+          <button type="submit" class="btn btn-cyan">Post Poll 📊</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 13. Group Members Modal -->
+  <div id="groupMembersModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 id="groupMembersTitle" class="modal-title">👥 Group Members</h3>
+        <button class="modal-close" onclick="groupsManager.closeMembersModal()">✕</button>
+      </div>
+      <div id="groupMembersBody" class="modal-body" style="max-height: 65vh; overflow-y: auto;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="groupsManager.closeMembersModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 14. Group QR Invite Modal -->
+  <div id="groupQrModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 440px;">
+      <div class="modal-header">
+        <h3 class="modal-title">📱 Share Group via QR Code</h3>
+        <button class="modal-close" onclick="groupsManager.closeGroupQrModal()">✕</button>
+      </div>
+      <div class="modal-body" style="text-align: center;">
+        <h4 id="groupQrTitle" style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">Group</h4>
+        <div style="margin-bottom: 0.9rem;"><span id="groupQrCodeBadge" class="badge badge-indigo">INVITE CODE: GRP-1001</span></div>
+        <div style="display: inline-block; padding: 12px; background: #fff; border-radius: var(--radius-md); border: 1px solid var(--border-medium); margin-bottom: 1rem;">
+          <img id="groupQrImg" src="" alt="Group QR Code" style="width: 210px; height: 210px; display: block;">
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <input type="text" id="groupQrShareInput" class="form-input" readonly style="font-size: 0.8rem; font-family: var(--font-mono);">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="groupsManager.copyGroupQrLink()">📋 Copy</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="groupsManager.closeGroupQrModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container"></div>
 
@@ -1112,13 +1394,14 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="./assets/js/quiz-data.js?v=4.6"></script>
-  <script src="./assets/js/firebase-config.js?v=4.6"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.6"></script>
-  <script src="./assets/js/examiner.js?v=4.6"></script>
-  <script src="./assets/js/certificates.js?v=4.6"></script>
-  <script src="./assets/js/auth.js?v=4.6"></script>
-  <script src="./assets/js/admin.js?v=4.6"></script>
-  <script src="./assets/js/app.js?v=4.6"></script>
+  <script src="./assets/js/quiz-data.js?v=4.7"></script>
+  <script src="./assets/js/firebase-config.js?v=4.7"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.7"></script>
+  <script src="./assets/js/examiner.js?v=4.7"></script>
+  <script src="./assets/js/certificates.js?v=4.7"></script>
+  <script src="./assets/js/auth.js?v=4.7"></script>
+  <script src="./assets/js/groups.js?v=4.7"></script>
+  <script src="./assets/js/admin.js?v=4.7"></script>
+  <script src="./assets/js/app.js?v=4.7"></script>
 </body>
 </html>
