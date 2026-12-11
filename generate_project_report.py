@@ -122,16 +122,33 @@ def set_section_page_numbering(section, fmt="decimal", start=1, show_footer=True
     add_txt("]")
 
 
-def add_body_p(doc, text, space_after=8, first_line_indent=0.0):
+def add_clean_section(doc, fmt="decimal", start=1, show_footer=True):
+    """Create a NEW_PAGE section and collapse its newly added <w:sectPr> sentinel paragraph to 1pt."""
+    sec = doc.add_section(WD_SECTION.NEW_PAGE)
+    sect_p = doc.paragraphs[-1]
+    sect_p.paragraph_format.space_before = Pt(0)
+    sect_p.paragraph_format.space_after = Pt(0)
+    sect_p.paragraph_format.line_spacing = Pt(1)
+    r = sect_p.add_run("")
+    r.font.size = Pt(1)
+    configure_page_margins(sec)
+    set_section_page_numbering(sec, fmt=fmt, start=start, show_footer=show_footer)
+    return sec
+
+
+def add_body_p(doc, text, space_after=8, first_line_indent=0.0, line_spacing=1.5, size=12):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.ONE_POINT_FIVE
+    if line_spacing == 1.5:
+        p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.ONE_POINT_FIVE
+    else:
+        p.paragraph_format.line_spacing = line_spacing
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(space_after)
     if first_line_indent:
         p.paragraph_format.first_line_indent = Inches(first_line_indent)
     r = p.add_run(text)
-    set_run_font(r, size=12)
+    set_run_font(r, size=size)
     return p
 
 
@@ -149,12 +166,11 @@ def add_bullet_p(doc, lead, body):
 
 
 def add_chapter_heading(doc, chapter_num, title, page_break=True):
-    if page_break:
-        doc.add_page_break()
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(6)
-    p.paragraph_format.space_after = Pt(14)
+    p.paragraph_format.page_break_before = bool(page_break)
+    p.paragraph_format.space_before = Pt(4)
+    p.paragraph_format.space_after = Pt(12)
     p.paragraph_format.keep_with_next = True
     r1 = p.add_run(f"CHAPTER {chapter_num}\n")
     set_run_font(r1, size=15, bold=True, color=RGBColor(30, 58, 138))
@@ -185,9 +201,10 @@ def add_sub_heading(doc, text):
     return p
 
 
-def add_center_title(doc, text, size=15, bold=True, space_before=0, space_after=14):
+def add_center_title(doc, text, size=15, bold=True, space_before=0, space_after=14, page_break_before=False):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.page_break_before = page_break_before
     p.paragraph_format.space_before = Pt(space_before)
     p.paragraph_format.space_after = Pt(space_after)
     r = p.add_run(text)
@@ -308,42 +325,39 @@ def build_report():
     add_center_title(doc, "December, 2026", size=12, bold=False, space_before=0, space_after=0)
 
     # --- Page 2: Inner Title Page ---
-    doc.add_page_break()
-    add_center_title(doc, PROJECT_TITLE, size=17, bold=True, space_before=12, space_after=16)
-    add_center_title(doc, "BBAT104: TQM PROJECT", size=13, bold=True, space_before=4, space_after=12)
+    add_center_title(doc, PROJECT_TITLE, size=17, bold=True, space_before=12, space_after=14, page_break_before=True)
+    add_center_title(doc, "BBAT104: TQM PROJECT", size=13, bold=True, space_before=4, space_after=10)
     add_center_title(doc, "By", size=12, bold=False, space_before=2, space_after=2)
-    add_center_title(doc, STUDENT_NAME, size=14, bold=True, space_before=0, space_after=24)
-    add_center_title(doc, "Project work carried out at", size=12, bold=True, space_before=6, space_after=8)
-    add_center_title(doc, "AMRAPALI INSTITUTE OF TECHNOLOGY AND SCIENCES\nHALDWANI (UTTARAKHAND)", size=12, bold=True, space_before=0, space_after=14)
+    add_center_title(doc, STUDENT_NAME, size=14, bold=True, space_before=0, space_after=18)
+    add_center_title(doc, "Project work carried out at", size=12, bold=True, space_before=4, space_after=6)
+    add_center_title(doc, "AMRAPALI INSTITUTE OF TECHNOLOGY AND SCIENCES\nHALDWANI (UTTARAKHAND)", size=12, bold=True, space_before=0, space_after=12)
     add_center_title(
         doc,
         "Submitted in partial fulfillment of the requirements for the award of Degree programme\n"
         "in Computer Science & Engineering / BBAT104 Total Quality Management",
-        size=11.5, bold=False, space_before=0, space_after=16
+        size=11.5, bold=False, space_before=0, space_after=12
     )
     add_center_title(
         doc,
         "Under the Supervision of\n"
         "Prof. ________________________ and moderated by Prof. ________________________\n"
         "Amrapali Institute of Technology and Sciences, Haldwani (Uttarakhand)",
-        size=11.5, bold=False, space_before=0, space_after=14
+        size=11.5, bold=False, space_before=0, space_after=12
     )
     if os.path.exists(LOGO_PATH):
         p_logo2 = doc.add_paragraph()
         p_logo2.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_logo2.paragraph_format.space_before = Pt(4)
-        p_logo2.paragraph_format.space_after = Pt(14)
-        p_logo2.add_run().add_picture(LOGO_PATH, width=Inches(1.45))
+        p_logo2.paragraph_format.space_before = Pt(2)
+        p_logo2.paragraph_format.space_after = Pt(12)
+        p_logo2.add_run().add_picture(LOGO_PATH, width=Inches(1.40))
 
-    add_center_title(doc, "AMRAPALI INSTITUTE OF TECHNOLOGY & SCIENCE\nHALDWANI (UTTARAKHAND)", size=12, bold=True, space_before=4, space_after=10)
+    add_center_title(doc, "AMRAPALI INSTITUTE OF TECHNOLOGY & SCIENCE\nHALDWANI (UTTARAKHAND)", size=12, bold=True, space_before=2, space_after=8)
     add_center_title(doc, "December, 2026", size=12, bold=False, space_before=0, space_after=0)
 
     # =========================================================================
     # SECTION 2: FRONT MATTER (Roman Numerals [I], [II], ...)
     # =========================================================================
-    sec2 = doc.add_section(WD_SECTION.NEW_PAGE)
-    configure_page_margins(sec2)
-    set_section_page_numbering(sec2, fmt="upperRoman", start=1, show_footer=True)
+    sec2 = add_clean_section(doc, fmt="upperRoman", start=1, show_footer=True)
 
     # --- [I] CERTIFICATE ---
     add_center_title(doc, "CERTIFICATE", size=15, bold=True, space_before=12, space_after=24)
@@ -386,14 +400,13 @@ def build_report():
     )
 
     # --- [II] ABSTRACT ---
-    doc.add_page_break()
     add_center_title(
         doc,
         "Amrapali Institute of Technology & Science, Haldwani\n"
         "Uttarakhand Technical University\n"
         "BBAT104: Fundamentals of TQM · Project Synopsis / Report\n"
         "ABSTRACT",
-        size=13, bold=True, space_before=0, space_after=16
+        size=12.5, bold=True, space_before=0, space_after=10, page_break_before=True
     )
     meta_lines = [
         ("UNIVERSITY ROLL NO.", ": ________________________"),
@@ -405,15 +418,15 @@ def build_report():
     ]
     for lbl, val in meta_lines:
         pm = doc.add_paragraph()
-        pm.paragraph_format.space_before = Pt(2)
-        pm.paragraph_format.space_after = Pt(4)
-        set_run_font(pm.add_run(f"{lbl:<26}"), size=11, bold=True)
-        set_run_font(pm.add_run(val), size=11)
+        pm.paragraph_format.space_before = Pt(1)
+        pm.paragraph_format.space_after = Pt(2)
+        set_run_font(pm.add_run(f"{lbl:<26}"), size=10.5, bold=True)
+        set_run_font(pm.add_run(val), size=10.5)
 
     p_hr = doc.add_paragraph()
-    p_hr.paragraph_format.space_before = Pt(4)
-    p_hr.paragraph_format.space_after = Pt(8)
-    set_run_font(p_hr.add_run("_" * 76), size=10, color=INK_MUTED)
+    p_hr.paragraph_format.space_before = Pt(2)
+    p_hr.paragraph_format.space_after = Pt(4)
+    set_run_font(p_hr.add_run("_" * 76), size=9, color=INK_MUTED)
 
     add_sub_heading(doc, "ABSTRACT:")
     add_body_p(
@@ -423,7 +436,7 @@ def build_report():
         "of cross-device synchronization or forensic auditability. This project presents the design, implementation, and "
         "Total Quality Management (TQM) evaluation of QuizSphere Pro—a synchronized dual-platform Online Quiz System "
         "engineered for both GitHub Pages Progressive Web App (PWA) mobile/desktop browsers and native Windows CustomTkinter Desktop clients.",
-        space_after=8
+        space_after=5, line_spacing=1.15, size=11
     )
     add_body_p(
         doc,
@@ -433,7 +446,7 @@ def build_report():
         "Batch Coordinator, and Exam Proctor), backed by an explicit Attempt & Score Ledger, deterministic trigger rules, "
         "Poka-Yoke input validators, optional quiz Go-Live/End-At scheduling, QR code joining, classroom groups, offline-first "
         "Firebase Realtime Database sync, automated SQLite snapshots, and a Forensic Audit Log.",
-        space_after=8
+        space_after=5, line_spacing=1.15, size=11
     )
     add_body_p(
         doc,
@@ -441,29 +454,28 @@ def build_report():
         "modules lowered the average Risk Priority Number (RPN) from 171.1 (peak 336) to 19.4 (peak 48)—an 88.6% portfolio risk reduction. "
         "Measured test verification confirmed 7/7 core integration and desktop authentication tests passing, 15–35 ms in-memory grading "
         "turnaround, ~390 ms Firebase RTDB synchronization latency, and zero horizontal overflow on 360×800 and 390×844 mobile viewports.",
-        space_after=10
+        space_after=6, line_spacing=1.15, size=11
     )
 
     p_kw = doc.add_paragraph()
-    p_kw.paragraph_format.space_after = Pt(14)
-    set_run_font(p_kw.add_run("Broad Academic Area of Work: "), size=11, bold=True)
-    set_run_font(p_kw.add_run("Total Quality Management (TQM), Software Quality Engineering & Cloud Assessment Systems\n"), size=11)
-    set_run_font(p_kw.add_run("Key Words: "), size=11, bold=True)
-    set_run_font(p_kw.add_run("FMEA, RPN, House of Quality (QFD), Poka-Yoke, Pareto 80/20, Ishikawa Fishbone, Reliability, Firebase RTDB, RBAC"), size=11)
+    p_kw.paragraph_format.space_after = Pt(8)
+    set_run_font(p_kw.add_run("Broad Academic Area of Work: "), size=10.5, bold=True)
+    set_run_font(p_kw.add_run("Total Quality Management (TQM), Software Quality Engineering & Cloud Assessment Systems\n"), size=10.5)
+    set_run_font(p_kw.add_run("Key Words: "), size=10.5, bold=True)
+    set_run_font(p_kw.add_run("FMEA, RPN, House of Quality (QFD), Poka-Yoke, Pareto 80/20, Ishikawa Fishbone, Reliability, Firebase RTDB, RBAC"), size=10.5)
 
     p_ab_sig = doc.add_paragraph()
-    p_ab_sig.paragraph_format.space_before = Pt(14)
+    p_ab_sig.paragraph_format.space_before = Pt(8)
     set_run_font(
         p_ab_sig.add_run(
             f"Signature of the Student: ___________________   Date: 11/12/2026\n"
             f"Signature of the Project Guide: ______________   Name: Prof. ___________________"
         ),
-        size=11
+        size=10.5
     )
 
     # --- [III] ACKNOWLEDGEMENT ---
-    doc.add_page_break()
-    add_center_title(doc, "ACKNOWLEDGEMENT", size=15, bold=True, space_before=12, space_after=24)
+    add_center_title(doc, "ACKNOWLEDGEMENT", size=15, bold=True, space_before=12, space_after=24, page_break_before=True)
     add_body_p(
         doc,
         "I express my sincere gratitude to my project supervisor and BBAT104 Total Quality Management course faculty at "
@@ -484,14 +496,13 @@ def build_report():
     set_run_font(p_ack_sig.add_run(f"({STUDENT_NAME})\nBBAT104 TQM Project"), size=12, bold=True)
 
     # --- [IV] TABLE OF CONTENTS ---
-    doc.add_page_break()
-    add_center_title(doc, "CONTENTS", size=15, bold=True, space_before=6, space_after=14)
+    add_center_title(doc, "CONTENTS", size=15, bold=True, space_before=2, space_after=10, page_break_before=True)
     toc_entries = [
         ("CERTIFICATE", "[I]"),
         ("ABSTRACT", "[II]"),
         ("ACKNOWLEDGEMENT", "[III]"),
-        ("TABLE OF CONTENTS", "[IV–V]"),
-        ("LIST OF FIGURES & LIST OF TABLES", "[VI]"),
+        ("TABLE OF CONTENTS", "[IV]"),
+        ("LIST OF FIGURES & LIST OF TABLES", "[V]"),
         ("1. INTRODUCTION", "Ch. 1"),
         ("    1.1 Background of the Problem & System Overview", "Ch. 1"),
         ("    1.2 Problem Statement & Need for the Project", "Ch. 1"),
@@ -524,28 +535,29 @@ def build_report():
     ]
     for title_e, loc_e in toc_entries:
         pt = doc.add_paragraph()
-        pt.paragraph_format.space_before = Pt(1)
-        pt.paragraph_format.space_after = Pt(2)
+        pt.paragraph_format.space_before = Pt(0.5)
+        pt.paragraph_format.space_after = Pt(1.5)
+        pt.paragraph_format.line_spacing = 1.1
         is_main = not title_e.startswith("    ")
-        set_run_font(pt.add_run(f"{title_e:<62} {loc_e}"), size=10.5, bold=is_main)
+        set_run_font(pt.add_run(f"{title_e:<62} {loc_e}"), size=10, bold=is_main)
 
-    # --- [VI] LIST OF FIGURES & LIST OF TABLES ---
-    doc.add_page_break()
-    add_center_title(doc, "LIST OF FIGURES", size=14, bold=True, space_before=6, space_after=12)
+    # --- [V] LIST OF FIGURES & LIST OF TABLES ---
+    add_center_title(doc, "LIST OF FIGURES", size=14, bold=True, space_before=2, space_after=8, page_break_before=True)
     figs_list = [
-        ("Figure 3.1", "High-Resolution Entity-Relationship (ER) Architecture Diagram of QuizSphere Pro (docs/assets/er_diagram.png)"),
-        ("Figure 3.2", "House of Quality (QFD) Engineering Matrix Linking 10 Customer WHATs to 8 Technical HOWs (docs/assets/hoq_diagram.png)"),
-        ("Figure 4.1", "Module-Wise Average Initial RPN vs. Revised RPN Comparison Chart (docs/assets/fmea_rpn_chart.png)"),
-        ("Figure 4.2", "Pareto Analysis (80/20 Rule) of Assessment Process Friction Causes (sqc_charts/pareto_analysis.png)"),
-        ("Figure 4.3", "Ishikawa (Fishbone) Diagram Tracing People, Process, Code, and Infrastructure Causes (sqc_charts/ishikawa_fishbone.png)"),
+        ("Figure 3.1", "High-Resolution Entity-Relationship (ER) Architecture Diagram of QuizSphere Pro"),
+        ("Figure 3.2", "House of Quality (QFD) Engineering Matrix Linking 10 Customer WHATs to 8 Technical HOWs"),
+        ("Figure 4.1", "Module-Wise Average Initial RPN vs. Revised RPN Comparison Chart"),
+        ("Figure 4.2", "Pareto Analysis (80/20 Rule) of Assessment Process Friction Causes"),
+        ("Figure 4.3", "Ishikawa (Fishbone) Diagram Tracing People, Process, Code, and Infrastructure Causes"),
     ]
     for f_id, f_desc in figs_list:
         pf = doc.add_paragraph()
-        pf.paragraph_format.space_after = Pt(6)
-        set_run_font(pf.add_run(f"{f_id}: "), size=11, bold=True)
-        set_run_font(pf.add_run(f_desc), size=11)
+        pf.paragraph_format.space_after = Pt(3.5)
+        pf.paragraph_format.line_spacing = 1.15
+        set_run_font(pf.add_run(f"{f_id}: "), size=10.5, bold=True)
+        set_run_font(pf.add_run(f_desc), size=10.5)
 
-    add_center_title(doc, "LIST OF TABLES", size=14, bold=True, space_before=18, space_after=12)
+    add_center_title(doc, "LIST OF TABLES", size=14, bold=True, space_before=12, space_after=8)
     tabs_list = [
         ("Table 1.1", "Measurable Quality Objectives / Targets (O1–O5) and Observed Verification Evidence"),
         ("Table 3.1", "Stakeholder Identification & Layman-Requirement-to-Formal-SRS Traceability Matrix"),
@@ -558,16 +570,15 @@ def build_report():
     ]
     for t_id, t_desc in tabs_list:
         pt = doc.add_paragraph()
-        pt.paragraph_format.space_after = Pt(6)
-        set_run_font(pt.add_run(f"{t_id}: "), size=11, bold=True)
-        set_run_font(pt.add_run(t_desc), size=11)
+        pt.paragraph_format.space_after = Pt(3.5)
+        pt.paragraph_format.line_spacing = 1.15
+        set_run_font(pt.add_run(f"{t_id}: "), size=10.5, bold=True)
+        set_run_font(pt.add_run(t_desc), size=10.5)
 
     # =========================================================================
     # SECTION 3: MAIN REPORT BODY (Arabic Numerals [1], [2], ... starting at 1)
     # =========================================================================
-    sec3 = doc.add_section(WD_SECTION.NEW_PAGE)
-    configure_page_margins(sec3)
-    set_section_page_numbering(sec3, fmt="decimal", start=1, show_footer=True)
+    sec3 = add_clean_section(doc, fmt="decimal", start=1, show_footer=True)
 
     # -------------------------------------------------------------------------
     # CHAPTER 1: INTRODUCTION
@@ -1004,8 +1015,7 @@ def build_report():
     # -------------------------------------------------------------------------
     # REFERENCES (Strict template order: Books -> Papers -> Standards -> Repo)
     # -------------------------------------------------------------------------
-    doc.add_page_break()
-    add_center_title(doc, "REFERENCES", size=15, bold=True, space_before=6, space_after=14)
+    add_center_title(doc, "REFERENCES", size=15, bold=True, space_before=4, space_after=12, page_break_before=True)
     add_body_p(doc, "References are listed in standard order: (1) Books, (2) Research Papers, (3) Standards & Technical Specifications, and (4) Project Repository & Artifacts.", space_after=10)
     refs = [
         "[1] Dale H. Besterfield, Carol Besterfield-Michna, Glen H. Besterfield, and Mary Besterfield-Sacre, Total Quality Management, 5th Edition, Pearson Education, 2018.",
@@ -1028,8 +1038,7 @@ def build_report():
     # -------------------------------------------------------------------------
     # ABBREVIATIONS
     # -------------------------------------------------------------------------
-    doc.add_page_break()
-    add_center_title(doc, "ABBREVIATIONS", size=15, bold=True, space_before=6, space_after=14)
+    add_center_title(doc, "ABBREVIATIONS", size=15, bold=True, space_before=4, space_after=12, page_break_before=True)
     abbr_rows = [
         ("ACID", "Atomicity, Consistency, Isolation, Durability"),
         ("ADM / STU / TCH", "Administrator / Student / Teacher Unique ID Prefix"),
@@ -1069,8 +1078,7 @@ def build_report():
     # -------------------------------------------------------------------------
     # APPENDIX A & B
     # -------------------------------------------------------------------------
-    doc.add_page_break()
-    add_center_title(doc, "APPENDICES", size=15, bold=True, space_before=6, space_after=14)
+    add_center_title(doc, "APPENDICES", size=15, bold=True, space_before=4, space_after=12, page_break_before=True)
 
     add_sec_heading(doc, "Appendix A: Live Deployment Endpoints, Commands & Demo Credentials")
     add_bullet_p(doc, "Live Web PWA (GitHub Pages)", "https://vanshika071417.github.io/Online_Quiz_System/")
@@ -1103,9 +1111,15 @@ def build_report():
     )
 
     out_path = os.path.abspath("QuizSphere_TQM_Project_Report.docx")
-    doc.save(out_path)
-    print(f"Saved Project Report: {out_path}")
-    return out_path
+    try:
+        doc.save(out_path)
+        print(f"Saved Project Report: {out_path}")
+        return out_path
+    except PermissionError:
+        alt_path = os.path.abspath("QuizSphere_TQM_Project_Report_Updated.docx")
+        doc.save(alt_path)
+        print(f"Primary DOCX locked by open Word; saved fixed report to: {alt_path}")
+        return alt_path
 
 
 if __name__ == "__main__":
