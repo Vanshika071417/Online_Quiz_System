@@ -2628,7 +2628,7 @@ class OnlineQuizDesktopApp(ctk.CTk):
 
         self.search_entry = ctk.CTkEntry(
             right_search,
-            placeholder_text="🔍 Search quizzes or topics...",
+            placeholder_text="🔍 Search quiz...",
             width=280,
             height=40,
             font=self.scaled_font(12),

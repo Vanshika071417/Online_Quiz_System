@@ -1,5 +1,5 @@
 // Progressive Web App Service Worker
-const CACHE_NAME = 'quiz-system-cache-v16-mobile-optimized';
+const CACHE_NAME = 'quiz-system-cache-v17-search-label';
 const ASSETS = [
   './',
   './index.html',
