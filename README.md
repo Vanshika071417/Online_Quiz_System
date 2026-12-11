@@ -289,7 +289,9 @@ Online_Quiz_System/
 ├── tqm_sqc_tools.py              # Automated SQC Chart & Backup Generator Script
 ├── generate_review34_excels.py   # Generator for Stakeholder, FMEA & HOQ Workbooks
 ├── generate_review_1_to_4_ppt.py # Generator for 25-Slide Review 1–4 PPT & Visuals
+├── generate_project_report.py    # Generator for Amrapali BBAT104 TQM Project Report
 ├── DEMO_GUIDE.md                 # End-to-End Live Demonstration Walkthrough
+├── QuizSphere_TQM_Project_Report.docx # Formal Amrapali Institute TQM Project Report
 ├── QuizSphere_Review_Presentation.pptx # 25-Slide Review 1–4 Presentation Deck
 ├── Review_1_PPT_Deck.md          # Slide-by-Slide Speaker Notes & Viva Guide
 ├── index.html                    # Mobile/Web PWA Quiz Client (deployed on GitHub Pages)
@@ -345,6 +347,7 @@ python tqm_sqc_tools.py
 * Maps **14 potential failure modes across all 9 project modules (`M1`–`M9`)** with live Excel `RPN = S × O × D` formulas, reducing portfolio average RPN from **171.1 → 19.4 (-88.6% reduction)**.
 
 ### 4. Review 3 & 4 TQM Deliverables
+* **Formal Project Report:** [`QuizSphere_TQM_Project_Report.docx`](./QuizSphere_TQM_Project_Report.docx) — Formatted per the Amrapali Institute BBAT104 Word template (unnumbered Cover/Title pages with official logo, Roman `[I–VI]` front matter, Arabic `[1–N]` 5-chapter body, References, Abbreviations, Appendices, 5 figures & 10 tables).
 * **Updated 25-Slide Presentation:** [`QuizSphere_Review_Presentation.pptx`](./QuizSphere_Review_Presentation.pptx) — Uses the editorial Warm Cream / Sage Teal theme and includes the complete 12-step workflow, Role-wise process flows (5 roles), Stakeholder-to-SRS Traceability, Attempt Ledger equations, Forensic Audit Log, all v4.13 upgrades, plus Review 3 & 4 Stakeholder, End-to-End FMEA, and HOQ slides.
 * **Stakeholder Excel Sheet:** [`docs/Stakeholder_Analysis.xlsx`](./docs/Stakeholder_Analysis.xlsx) — 11-column **VOC → Process → Module → SRS → DB Entities → Poka-Yoke → TQM KPI** Master Sheet (`17` mapped actor flows, matching the `Online Quiz System-VOC-SRS` structure), plus Stakeholder Register & Power-Interest Quadrant Chart.
 * **Module-Mapped FMEA Excel Sheet:** [`docs/FMEA_Risk_Analysis.xlsx`](./docs/FMEA_Risk_Analysis.xlsx) — Module-by-module failure modes (`M1`–`M9`), Initial vs. Revised RPN formulas, and embedded RPN comparison chart.
