@@ -17,11 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   
   <!-- Styles -->
-  <link rel="stylesheet" href="./assets/css/variables.css?v=4.11">
-  <link rel="stylesheet" href="./assets/css/main.css?v=4.11">
-  <link rel="stylesheet" href="./assets/css/components.css?v=4.11">
-  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.11">
-  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.11">
+  <link rel="stylesheet" href="./assets/css/variables.css?v=4.12">
+  <link rel="stylesheet" href="./assets/css/main.css?v=4.12">
+  <link rel="stylesheet" href="./assets/css/components.css?v=4.12">
+  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.12">
+  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.12">
 </head>
 <body>
 
@@ -751,7 +751,7 @@
       </div>
 
       <!-- Executive KPI Cards -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+      <div class="admin-kpi-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
         <div class="card" style="padding: 1.25rem;">
           <div style="font-size: 0.775rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Total Users</div>
           <div id="adminKpiTotalUsers" style="font-size: 1.85rem; font-weight: 800; color: var(--text-main); margin-top: 0.25rem;">0</div>
@@ -785,7 +785,7 @@
       </div>
 
       <!-- Segmented Admin Sub-Tab Controls -->
-      <div style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--border-subtle); margin-bottom: 1.5rem; padding-bottom: 0.5rem; overflow-x: auto;">
+      <div class="admin-sub-tabs-bar" style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--border-subtle); margin-bottom: 1.5rem; padding-bottom: 0.5rem; overflow-x: auto;">
         <button id="adminSubTabBtn-users" class="btn btn-secondary btn-sm admin-sub-tab-btn active" onclick="adminPanel.switchSubTab('users')">
           <span>👥</span> Users Governance & Reports
         </button>
@@ -800,7 +800,7 @@
       <!-- SUB-VIEW 1: USERS GOVERNANCE & REPORTS -->
       <div id="adminSubView-users" class="admin-sub-view">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
-          <div style="display: flex; gap: 0.75rem; align-items: center; flex: 1; max-width: 500px;">
+          <div class="admin-filter-row" style="display: flex; gap: 0.75rem; align-items: center; flex: 1; max-width: 500px;">
             <input type="text" id="adminUserSearchInput" class="form-input" placeholder="🔍 Search users by name, username, ID, or department..." style="font-size: 0.875rem;">
             <select id="adminUserRoleFilter" class="form-select" style="width: 140px; font-size: 0.85rem;">
               <option value="all" selected>All Roles</option>
@@ -853,7 +853,7 @@
       <!-- SUB-VIEW 3: GLOBAL SUBMISSIONS AUDIT TRAIL -->
       <div id="adminSubView-submissions" class="admin-sub-view" style="display: none;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
-          <div style="display: flex; gap: 0.75rem; align-items: center; flex: 1; max-width: 500px;">
+          <div class="admin-filter-row" style="display: flex; gap: 0.75rem; align-items: center; flex: 1; max-width: 500px;">
             <input type="text" id="adminSubmissionsSearchInput" class="form-input" placeholder="🔍 Search attempts by candidate, quiz title, or join code..." style="font-size: 0.875rem;">
             <select id="adminSubmissionsResultFilter" class="form-select" style="width: 140px; font-size: 0.85rem;">
               <option value="all" selected>All Results</option>
@@ -1032,7 +1032,7 @@
           <label class="form-label">Subject / Topic</label>
           <input type="text" id="aiTopicInput" class="form-input" placeholder="e.g. Python Asynchronous Programming, SQL Joins">
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="mobile-stack-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
           <div class="form-group">
             <label class="form-label">Question Count</label>
             <select id="aiCountSelect" class="form-select">
@@ -1261,7 +1261,7 @@
         </div>
 
         <div id="groupQuizPanel-quick" style="display: none;">
-          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
+          <div class="mobile-stack-grid" style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
             <div class="form-group">
               <label class="form-label">Quiz Title</label>
               <input type="text" id="gqQuickTitle" class="form-input" placeholder="e.g. Pop Quiz: TCP/IP">
@@ -1275,7 +1275,7 @@
             <label class="form-label">Question Prompt</label>
             <input type="text" id="gqQuickQuestion" class="form-input" placeholder="Enter question...">
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
+          <div class="mobile-stack-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
             <input type="text" id="gqQuickOptA" class="form-input" placeholder="Option A">
             <input type="text" id="gqQuickOptB" class="form-input" placeholder="Option B">
             <input type="text" id="gqQuickOptC" class="form-input" placeholder="Option C">
@@ -1290,7 +1290,7 @@
               <option value="3">Option D</option>
             </select>
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-bottom: 0.75rem;">
+          <div class="mobile-stack-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-bottom: 0.75rem;">
             <div class="form-group" style="margin-bottom: 0;">
               <label class="form-label" style="font-size: 0.78rem;">Go Live At (Optional)</label>
               <input type="datetime-local" id="gqQuickLiveFrom" class="form-input">
@@ -1307,7 +1307,7 @@
             <label class="form-label">Subject / Topic</label>
             <input type="text" id="gqAiTopic" class="form-input" placeholder="e.g. Operating Systems Scheduling">
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="mobile-stack-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
             <div class="form-group">
               <label class="form-label">Questions</label>
               <select id="gqAiCount" class="form-select">
@@ -1460,14 +1460,14 @@
 
   <!-- Scripts -->
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="./assets/js/quiz-data.js?v=4.11"></script>
-  <script src="./assets/js/firebase-config.js?v=4.11"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.11"></script>
-  <script src="./assets/js/examiner.js?v=4.11"></script>
-  <script src="./assets/js/certificates.js?v=4.11"></script>
-  <script src="./assets/js/auth.js?v=4.11"></script>
-  <script src="./assets/js/groups.js?v=4.11"></script>
-  <script src="./assets/js/admin.js?v=4.11"></script>
-  <script src="./assets/js/app.js?v=4.11"></script>
+  <script src="./assets/js/quiz-data.js?v=4.12"></script>
+  <script src="./assets/js/firebase-config.js?v=4.12"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.12"></script>
+  <script src="./assets/js/examiner.js?v=4.12"></script>
+  <script src="./assets/js/certificates.js?v=4.12"></script>
+  <script src="./assets/js/auth.js?v=4.12"></script>
+  <script src="./assets/js/groups.js?v=4.12"></script>
+  <script src="./assets/js/admin.js?v=4.12"></script>
+  <script src="./assets/js/app.js?v=4.12"></script>
 </body>
 </html>

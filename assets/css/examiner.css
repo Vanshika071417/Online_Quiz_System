@@ -80,19 +80,23 @@
   flex-direction: column;
   justify-content: space-between;
   border-left: 4px solid var(--accent-indigo);
+  min-width: 0;
 }
 
 .quiz-card-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   margin-bottom: 0.75rem;
 }
 
 .quiz-meta-row {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
   font-size: 0.825rem;
   color: var(--text-muted);
   margin: 0.75rem 0 1.25rem;
@@ -100,7 +104,8 @@
 
 .quiz-card-actions {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   border-top: 1px solid var(--border-subtle);
   padding-top: 0.85rem;
 }
@@ -172,6 +177,7 @@ body.dark-theme .question-nav-item.active {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  min-width: 0;
 }
 
 .option-input-row {

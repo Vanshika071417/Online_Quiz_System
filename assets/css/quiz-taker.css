@@ -12,11 +12,13 @@
   flex-direction: column;
   justify-content: space-between;
   border-top: 3px solid var(--accent-cyan);
+  min-width: 0;
 }
 
 .quiz-card-tags {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   margin-bottom: 0.75rem;
 }
 
@@ -37,7 +39,8 @@
 
 .quiz-info-chips {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.85rem;
   font-size: 0.825rem;
   color: var(--text-muted);
   border-top: 1px solid var(--border-subtle);
@@ -129,6 +132,7 @@ body.dark-theme .timer-digits {
 .question-card {
   padding: 2rem;
   margin-bottom: 1.25rem;
+  min-width: 0;
 }
 
 .question-meta-bar {
@@ -249,6 +253,7 @@ body.dark-theme .option-item.selected {
 .palette-card {
   position: sticky;
   top: 90px;
+  min-width: 0;
 }
 
 .palette-legend {

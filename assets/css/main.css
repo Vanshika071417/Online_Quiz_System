@@ -7,7 +7,7 @@
 }
 
 html, body {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
 }
 
@@ -17,7 +17,7 @@ body {
   color: var(--text-main);
   min-height: 100vh;
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
   position: relative;
   line-height: 1.5;
 }
@@ -271,8 +271,15 @@ body.high-contrast .radio-card.selected {
   color: #ffffff !important;
 }
 
-/* Minimalist Focus Mode: Hides peripheral sidebars during live exams */
-body.minimalist-mode .exam-palette-col {
+/* Minimalist Focus Mode: Hides question palette & peripheral chrome during live exams */
+body.minimalist-mode .exam-arena {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+body.minimalist-mode .exam-arena > :last-child,
+body.minimalist-mode .exam-palette-col,
+body.minimalist-mode .ambient-bg,
+body.minimalist-mode .app-footer {
   display: none !important;
 }
 
@@ -572,31 +579,59 @@ body.dark-theme .join-quiz-banner {
   }
 
   /* Modals sized safely for Mobile Chrome dynamic viewport */
+  .mobile-stack-grid {
+    grid-template-columns: 1fr !important;
+  }
+
   .modal-backdrop {
-    padding: 0.65rem;
+    padding: 0;
     align-items: flex-end;
   }
 
   .modal-dialog {
     max-width: 100% !important;
     width: 100%;
-    max-height: 90vh;
-    max-height: 90dvh;
-    border-radius: var(--radius-md);
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    margin: 0;
   }
 
   .modal-header,
   .modal-body,
   .modal-footer {
-    padding: 1rem;
+    padding: 0.95rem 1rem;
   }
 
   .modal-footer {
     flex-wrap: wrap;
     gap: 0.5rem;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
 
-  #qrCodePreviewImg {
+  .modal-footer .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .question-list-scroll {
+    max-height: 210px;
+  }
+
+  #view-builder > div:first-child > div:last-child {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  #view-builder > div:first-child > div:last-child .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  #qrCodePreviewImg,
+  #groupQrImg {
     max-width: 200px;
     width: 100%;
     height: auto;
@@ -604,22 +639,38 @@ body.dark-theme .join-quiz-banner {
 
   /* Toasts fit inside phone width */
   .toast-container {
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-    max-width: calc(100vw - 1.5rem);
+    left: 0.65rem;
+    right: 0.65rem;
+    bottom: max(0.65rem, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 1.3rem);
+  }
+
+  .toast {
+    width: 100%;
+    min-width: 0;
   }
 }
 
 @media (max-width: 600px) {
+  /* Clean 2-Row Mobile Navbar with readable segmented tab bar */
   .app-nav {
-    padding: 0.6rem 0.75rem;
-    padding-top: max(0.6rem, env(safe-area-inset-top));
-    gap: 0.4rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.75rem;
+    padding-top: max(0.55rem, env(safe-area-inset-top));
+    gap: 0.35rem;
   }
 
   .brand-wrapper {
-    gap: 0.45rem;
+    order: 1;
+    margin-right: auto;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .brand-logo-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 1.05rem;
   }
 
   .brand-title {
@@ -627,21 +678,74 @@ body.dark-theme .join-quiz-banner {
   }
 
   .nav-controls {
-    width: auto;
-    gap: 0.35rem;
+    display: contents;
   }
 
-  .role-tab-btn .tab-text,
-  .access-btn .tab-text,
-  .btn .tab-text {
+  #themeToggleBtn { order: 2; }
+  .display-menu-wrap { order: 3; }
+  #navUserChip { order: 4; }
+  #navLogoutBtn { order: 5; }
+
+  #navRoleSwitcher {
+    order: 10;
+    flex: 1 0 100%;
+    width: 100%;
+    margin-top: 0.15rem;
+    justify-content: stretch;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #navRoleSwitcher::-webkit-scrollbar {
     display: none;
   }
 
-  .role-tab-btn,
+  .role-tab-btn {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 0.42rem 0.65rem;
+    font-size: 0.78rem;
+    min-height: 36px;
+  }
+
+  .role-tab-btn .tab-text {
+    display: inline !important;
+    white-space: nowrap;
+  }
+
+  .access-btn .tab-text,
+  #navLogoutBtn .tab-text {
+    display: none;
+  }
+
   .access-btn,
   #navLogoutBtn {
     min-height: 36px;
     padding: 0.38rem 0.55rem;
+  }
+
+  .display-popover {
+    max-width: calc(100vw - 1.5rem);
+    right: 0;
+  }
+
+  /* Student Lobby Join Banner & Catalog */
+  .join-code-controls {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 100% !important;
+  }
+
+  .join-code-controls .form-input {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .join-code-controls .btn {
+    width: 100%;
+    justify-content: center;
   }
 
   .quiz-catalog-grid,
@@ -650,13 +754,131 @@ body.dark-theme .join-quiz-banner {
     grid-template-columns: 1fr !important;
     gap: 1rem;
   }
+
+  /* Exam Arena Mobile Ergonomics */
+  .exam-header-bar {
+    padding: 0.75rem 0.9rem;
+  }
+
+  .palette-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .exam-action-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  .exam-action-bar .btn-danger {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  /* Groups & Chat Mobile Ergonomics */
+  #groupWorkspaceActive {
+    min-height: 360px !important;
+  }
+
+  .groups-chat-header {
+    padding: 0.85rem;
+  }
+
+  .groups-chat-header > div:last-child {
+    width: 100%;
+  }
+
+  .groups-chat-header > div:last-child .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .group-chat-feed {
+    max-height: 50dvh;
+    padding: 0.75rem;
+    overscroll-behavior-y: contain;
+  }
+
+  .group-composer-box {
+    padding: 0.75rem;
+  }
+
+  .group-quiz-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .group-quiz-card .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Admin Panel Mobile Layout */
+  .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.65rem !important;
+    margin-bottom: 1.25rem !important;
+  }
+
+  .admin-kpi-grid .card {
+    padding: 0.85rem !important;
+  }
+
+  .admin-sub-tabs-bar .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .admin-filter-row {
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+    width: 100%;
+  }
+
+  .admin-filter-row .form-select {
+    width: 100% !important;
+  }
+
+  .roster-table th,
+  .roster-table td {
+    padding: 0.6rem 0.65rem;
+    font-size: 0.8rem;
+  }
 }
 
 @media (max-width: 480px) {
+  .lobby-toolbar .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
   .quiz-card-actions,
   .quiz-info-chips {
     flex-wrap: wrap;
     gap: 0.5rem;
+  }
+
+  .examiner-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.65rem !important;
+  }
+
+  .stat-card {
+    gap: 0.6rem;
+    padding: 0.85rem !important;
+  }
+
+  .stat-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+  }
+
+  .stat-info .stat-value {
+    font-size: 1.35rem;
   }
 
   .examiner-header > div:last-child,
@@ -667,8 +889,7 @@ body.dark-theme .join-quiz-banner {
   }
 
   #view-result .score-hero-card > div:last-child .btn,
-  .examiner-header > div:last-child .btn,
-  .examiner-header > div:last-child label.btn {
+  .examiner-header > div:last-child .btn {
     width: 100%;
     justify-content: center;
   }
