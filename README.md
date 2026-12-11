@@ -271,10 +271,13 @@ Online_Quiz_System/
 │   ├── SRS_Document.md           # Master Software Requirements Specification
 │   ├── SRS.md                    # Software Requirements Specification (CO1)
 │   ├── SIPOC_AND_CTQ.md          # SIPOC Process Map & Critical-to-Quality Tree (CO2)
-│   ├── FMEA_MATRIX.md            # Failure Mode & Effects Analysis with RPN (CO2)
+│   ├── FMEA_MATRIX.md            # Failure Mode & Effects Analysis Summary (CO2)
+│   ├── Stakeholder_Analysis.xlsx # Review 3 & 4 Stakeholder Register & Quadrant Chart
+│   ├── FMEA_Risk_Analysis.xlsx   # Review 3 & 4 Module-Process FMEA w/ RPN Formulas
+│   ├── House_of_Quality_HOQ.xlsx # Review 3 & 4 QFD House of Quality Matrix & Ranks
 │   ├── PDCA_CYCLE.md             # Plan-Do-Check-Act Continuous Improvement Log (CO3)
 │   ├── USER_MANUAL.md            # Step-by-Step User Manual for all 3 roles (CO3)
-│   └── assets/                   # High-Resolution Architectural Assets (ER Diagram)
+│   └── assets/                   # ER Diagram, FMEA RPN Chart & HOQ Diagram PNGs
 ├── sqc_charts/                   # Generated Statistical Quality Control Charts
 │   ├── pareto_analysis.png       # 80/20 Pareto Chart (Matplotlib)
 │   └── ishikawa_fishbone.png     # Ishikawa (Fishbone) Root Cause Diagram
@@ -284,8 +287,10 @@ Online_Quiz_System/
 ├── server.py                     # Python FastAPI Backend & WebSocket Server
 ├── ai_quiz_generator.py          # AI Question Synthesizer Module
 ├── tqm_sqc_tools.py              # Automated SQC Chart & Backup Generator Script
+├── generate_review34_excels.py   # Generator for Stakeholder, FMEA & HOQ Workbooks
+├── generate_review_1_to_4_ppt.py # Generator for 22-Slide Review 1–4 PPT & Visuals
 ├── DEMO_GUIDE.md                 # End-to-End Live Demonstration Walkthrough
-├── QuizSphere_Review_Presentation.pptx # Compact 17-Slide Presentation Deck
+├── QuizSphere_Review_Presentation.pptx # 22-Slide Review 1–4 Presentation Deck
 ├── Review_1_PPT_Deck.md          # Slide-by-Slide Speaker Notes & Viva Guide
 ├── index.html                    # Mobile/Web PWA Quiz Client (deployed on GitHub Pages)
 ├── requirements.txt              # Core Python Dependencies
@@ -335,17 +340,22 @@ python tqm_sqc_tools.py
 * Located at: [`sqc_charts/ishikawa_fishbone.png`](./sqc_charts/ishikawa_fishbone.png)
 * Maps root causes across **People**, **Process**, **Software Code**, and **Infrastructure**.
 
-### 3. FMEA Risk Audit & RPN Reduction
-* Located at: [`docs/FMEA_MATRIX.md`](./docs/FMEA_MATRIX.md)
-* Critical failure modes audited with severity, occurrence, and detection ratings. Mitigations achieved an average **> 85% RPN reduction**.
+### 3. FMEA Risk Audit & RPN Reduction (Module-Process Mapped)
+* Excel Workbook: [`docs/FMEA_Risk_Analysis.xlsx`](./docs/FMEA_Risk_Analysis.xlsx) | Markdown Summary: [`docs/FMEA_MATRIX.md`](./docs/FMEA_MATRIX.md)
+* Maps **14 potential failure modes across all 9 project modules (`M1`–`M9`)** with live Excel `RPN = S × O × D` formulas, reducing portfolio average RPN from **171.1 → 19.4 (-88.6% reduction)**.
+
+### 4. Review 3 & 4 TQM Deliverables
+* **Updated 22-Slide Presentation:** [`QuizSphere_Review_Presentation.pptx`](./QuizSphere_Review_Presentation.pptx) — Incorporates Review 1 & 2 fixes, all v4.13 production upgrades (GitHub Pages PWA, Firebase RTDB, Student/Teacher IDs, Classroom Groups, Timed Scheduling, Student Scan QR, Mobile optimization), plus Review 3 & 4 Stakeholder, FMEA, and HOQ slides.
+* **Stakeholder Excel Sheet:** [`docs/Stakeholder_Analysis.xlsx`](./docs/Stakeholder_Analysis.xlsx) — 10-stakeholder register with Power-Interest scoring, automated quadrant formulas, and Module Interaction Matrix.
+* **Module-Mapped FMEA Excel Sheet:** [`docs/FMEA_Risk_Analysis.xlsx`](./docs/FMEA_Risk_Analysis.xlsx) — Module-by-module failure modes (`M1`–`M9`), Initial vs. Revised RPN formulas, and embedded RPN comparison chart.
+* **House of Quality (HOQ / QFD) Excel Sheet:** [`docs/House_of_Quality_HOQ.xlsx`](./docs/House_of_Quality_HOQ.xlsx) — 10 Customer WHATs × 8 Technical HOWs with Roof Correlations, `SUMPRODUCT` priority rankings, and Competitive Benchmarks (`QuizSphere Pro 5.00/5.00` vs. `Google Forms 2.80/5.00` vs. `Paper Exam 2.30/5.00`).
 
 ---
 
 ## 🛡️ Key Features Checklist (Review Deliverables Mapped)
 
 - [x] **Review 1 (Setup & SRS):** GitHub repository linked, architecture diagrams, complete ER diagram, comprehensive `docs/SRS.md`.
-- [x] **Review 2 (Base System & CRUD):** Full CRUD for Quizzes, Questions, and Submissions; 5 features for Goal Q20.
-- [x] **Review 3 (FMEA & Risk Audit):** SIPOC Process Map, CTQ Tree, and FMEA Matrix with calculated RPN.
-- [x] **Review 4 (SQC & Continuous Improvement):** Python Pareto Analysis, Fishbone Diagram, Checksheets, and PDCA Cycle log.
-- [x] **Presentation & Viva Defense:** 17-slide high-impact presentation deck ([`QuizSphere_Review_Presentation.pptx`](QuizSphere_Review_Presentation.pptx)) and speaker notes.
-- [x] **Documentation & GitHub Health:** Comprehensive User Manual, organized codebase, and meaningful commit history.
+- [x] **Review 2 (Base System & CRUD):** Full CRUD for Quizzes, Questions, Groups & Submissions across 1:1 Web PWA & Desktop App.
+- [x] **Review 3 & 4 (Stakeholders, Module FMEA, HOQ & SQC):** [`Stakeholder_Analysis.xlsx`](docs/Stakeholder_Analysis.xlsx), [`FMEA_Risk_Analysis.xlsx`](docs/FMEA_Risk_Analysis.xlsx) (14 modes mapped to M1–M9, `-88.6%` RPN), [`House_of_Quality_HOQ.xlsx`](docs/House_of_Quality_HOQ.xlsx), Pareto Analysis, Fishbone Diagram, and PDCA Cycle log.
+- [x] **Presentation & Viva Defense:** 22-slide Reviews 1–4 presentation deck ([`QuizSphere_Review_Presentation.pptx`](QuizSphere_Review_Presentation.pptx)) and live GitHub Pages deployment.
+- [x] **Documentation & GitHub Health:** Comprehensive User Manual, organized codebase, and live Firebase-backed repository.
