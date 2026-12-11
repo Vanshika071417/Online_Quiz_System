@@ -17,11 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   
   <!-- Styles -->
-  <link rel="stylesheet" href="./assets/css/variables.css?v=4.8">
-  <link rel="stylesheet" href="./assets/css/main.css?v=4.8">
-  <link rel="stylesheet" href="./assets/css/components.css?v=4.8">
-  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.8">
-  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.8">
+  <link rel="stylesheet" href="./assets/css/variables.css?v=4.9">
+  <link rel="stylesheet" href="./assets/css/main.css?v=4.9">
+  <link rel="stylesheet" href="./assets/css/components.css?v=4.9">
+  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.9">
+  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.9">
 </head>
 <body>
 
@@ -983,35 +983,41 @@
   </div>
 
 
-  <!-- 3. Cloud Sync (Firebase / Supabase) Modal -->
+  <!-- 3. Cloud Sync (Firebase RTDB) Modal -->
   <div id="cloudSettingsModal" class="modal-backdrop">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 class="modal-title">☁️ Firebase / Supabase Cloud Settings</h3>
+        <h3 class="modal-title">☁️ Firebase Cloud Sync Settings</h3>
         <button class="modal-close" onclick="closeCloudSettingsModal()">✕</button>
       </div>
       <div class="modal-body">
-        <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.25rem;">
-          The system operates offline-first with automatic local persistence. You can connect your Firebase or Supabase project below to sync question banks and candidate attempts to the cloud.
+        <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.15rem;">
+          The system operates offline-first with automatic local persistence and real-time Firebase Realtime Database synchronization across Web and Desktop devices.
         </p>
 
         <div class="form-group">
-          <label class="form-label">Project ID / App URL</label>
-          <input type="text" id="cloudProjectId" class="form-input" placeholder="e.g. online-quiz-system-prod">
+          <label class="form-label">Firebase Realtime Database URL</label>
+          <input type="text" id="cloudProjectId" class="form-input" placeholder="https://your-project-default-rtdb.firebasedatabase.app">
         </div>
 
         <div class="form-group">
-          <label class="form-label">Public API Key / Anon Key</label>
-          <input type="password" id="cloudApiKey" class="form-input" placeholder="Paste your API key...">
+          <label class="form-label">Database Auth Token / Secret (Optional)</label>
+          <input type="password" id="cloudApiKey" class="form-input" placeholder="Leave blank for public/test-mode RTDB">
         </div>
 
-        <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 0.75rem; border-radius: var(--radius-sm); font-size: 0.8rem; color: #a7f3d0;">
-          ✓ Local storage is currently active and storing all quizzes and attempt data automatically.
+        <div id="cloudStatusBanner" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); padding: 0.75rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.82rem; font-weight: 600; color: var(--accent-success); margin-bottom: 0.85rem;">
+          🟢 Firebase Realtime Database connected + Local offline backup active.
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="testCloudConnection()">🧪 Test Connection</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="syncCloudNow()">🔄 Sync Now</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetDefaultCloudConfig()">↩ Reset Default</button>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeCloudSettingsModal()">Close</button>
-        <button class="btn btn-cyan" onclick="saveCloudConfig()">Save Cloud Settings</button>
+        <button class="btn btn-cyan" onclick="saveCloudConfig()">Save &amp; Sync</button>
       </div>
     </div>
   </div>
@@ -1420,14 +1426,14 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="./assets/js/quiz-data.js?v=4.8"></script>
-  <script src="./assets/js/firebase-config.js?v=4.8"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.8"></script>
-  <script src="./assets/js/examiner.js?v=4.8"></script>
-  <script src="./assets/js/certificates.js?v=4.8"></script>
-  <script src="./assets/js/auth.js?v=4.8"></script>
-  <script src="./assets/js/groups.js?v=4.8"></script>
-  <script src="./assets/js/admin.js?v=4.8"></script>
-  <script src="./assets/js/app.js?v=4.8"></script>
+  <script src="./assets/js/quiz-data.js?v=4.9"></script>
+  <script src="./assets/js/firebase-config.js?v=4.9"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.9"></script>
+  <script src="./assets/js/examiner.js?v=4.9"></script>
+  <script src="./assets/js/certificates.js?v=4.9"></script>
+  <script src="./assets/js/auth.js?v=4.9"></script>
+  <script src="./assets/js/groups.js?v=4.9"></script>
+  <script src="./assets/js/admin.js?v=4.9"></script>
+  <script src="./assets/js/app.js?v=4.9"></script>
 </body>
 </html>

@@ -456,6 +456,11 @@ class ExaminerStudio {
   // STUDENT SUBMISSIONS & GRADEBOOK ROSTER MANAGEMENT
   // =========================================================================
   async loadSubmissionsRoster() {
+    if (window.cloudSync?.isEnabled()) {
+      try {
+        await window.cloudSync.pullAttempts();
+      } catch (e) {}
+    }
     let localAttempts = quizStorage.getAttempts() || [];
 
     // Also attempt to fetch server reports if backend is available

@@ -118,7 +118,10 @@
         // Otherwise network or offline - proceed to offline fallback
       }
 
-      // Offline / Local Demo Fallback
+      // Offline / Local Demo Fallback + Firebase RTDB user sync
+      if (window.cloudSync?.isEnabled()) {
+        await window.cloudSync.pullUsers();
+      }
       let localRegistered = [];
       try {
         localRegistered = JSON.parse(localStorage.getItem("quizsphere_registered_users") || "[]");
@@ -190,7 +193,10 @@
         }
       }
 
-      // Offline / Local Demo Registration Fallback
+      // Offline / Local Demo Registration Fallback + Firebase RTDB sync
+      if (window.cloudSync?.isEnabled()) {
+        await window.cloudSync.pullUsers();
+      }
       let localRegistered = [];
       try {
         localRegistered = JSON.parse(localStorage.getItem("quizsphere_registered_users") || "[]");
@@ -213,6 +219,9 @@
 
       localRegistered.push(newUser);
       localStorage.setItem("quizsphere_registered_users", JSON.stringify(localRegistered));
+      if (window.cloudSync?.isEnabled()) {
+        window.cloudSync.pushUser(newUser);
+      }
 
       const sessionUser = {
         id: newUser.id,

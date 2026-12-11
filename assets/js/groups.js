@@ -140,6 +140,11 @@
         }
       } catch (e) { /* offline / GitHub Pages fallback */ }
 
+      // Also pull latest groups from Firebase RTDB if enabled
+      if (window.cloudSync?.isEnabled()) {
+        await window.cloudSync.pullGroups();
+      }
+
       const store = this.getStore();
       const myGroups = this.getUserGroups(store);
       if (!this.activeGroupId || !myGroups.some(g => g.id === this.activeGroupId)) {
@@ -178,6 +183,9 @@
           }
         }
       } catch (e) { /* offline fallback */ }
+      if (window.cloudSync?.isEnabled()) {
+        await window.cloudSync.pullGroupMessages(groupId);
+      }
     }
 
     async selectGroup(groupId) {
@@ -190,6 +198,11 @@
       const user = this.getCurrentUser();
       if (!user) return;
       this.applyRoleUI(user);
+
+      // Also pull latest groups from Firebase RTDB if enabled
+      if (window.cloudSync?.isEnabled()) {
+        await window.cloudSync.pullGroups();
+      }
 
       const store = this.getStore();
       const myGroups = this.getUserGroups(store);
@@ -461,22 +474,25 @@
 
       const store = this.getStore();
       store.groups.unshift(groupObj);
-      store.messages[groupObj.id] = [
-        {
-          id: "gmsg-" + Date.now(),
-          groupId: groupObj.id,
-          senderId: user.id,
-          senderCode: user.member_code || "TCH-1001",
-          senderName: user.full_name,
-          senderRole: user.role,
-          msgType: "announcement",
-          content: `Welcome to ${groupObj.name}! Share invite code ${groupObj.inviteCode} with your students to join.`,
-          pinned: true,
-          meta: {},
-          createdAt: new Date().toISOString()
-        }
-      ];
+      const welcomeMsg = {
+        id: "gmsg-" + Date.now(),
+        groupId: groupObj.id,
+        senderId: user.id,
+        senderCode: user.member_code || "TCH-1001",
+        senderName: user.full_name,
+        senderRole: user.role,
+        msgType: "announcement",
+        content: `Welcome to ${groupObj.name}! Share invite code ${groupObj.inviteCode} with your students to join.`,
+        pinned: true,
+        meta: {},
+        createdAt: new Date().toISOString()
+      };
+      store.messages[groupObj.id] = [welcomeMsg];
       this.saveStore(store);
+      if (window.cloudSync?.isEnabled()) {
+        window.cloudSync.pushGroup(groupObj);
+        window.cloudSync.pushGroupMessage(groupObj.id, welcomeMsg);
+      }
       this.activeGroupId = groupObj.id;
       this.closeCreateGroupModal();
       this.render();
@@ -521,6 +537,17 @@
         }
       } catch (e) { /* offline fallback */ }
 
+      if (!grp && window.cloudSync?.isEnabled()) {
+        const cloudGrp = await window.cloudSync.fetchGroupByCode(code);
+        if (cloudGrp) {
+          const freshStore = this.getStore();
+          grp = freshStore.groups.find(g => g.id === cloudGrp.id || (g.inviteCode || "").toUpperCase() === code) || cloudGrp;
+          if (!freshStore.groups.some(g => g.id === grp.id)) freshStore.groups.unshift(grp);
+          store.groups = freshStore.groups;
+          grp = store.groups.find(g => g.id === grp.id);
+        }
+      }
+
       if (!grp) {
         window.showToast?.(`No group found with code '${code}'.`, "danger");
         return;
@@ -528,6 +555,7 @@
 
       grp.members = grp.members || [];
       const already = grp.members.some(m => m.userId === user.id || (user.member_code && m.memberCode === user.member_code));
+      let joinMsg = null;
       if (!already) {
         grp.members.push({
           userId: user.id,
@@ -537,7 +565,7 @@
           joinedAt: new Date().toISOString()
         });
         store.messages[grp.id] = store.messages[grp.id] || [];
-        store.messages[grp.id].push({
+        joinMsg = {
           id: "gmsg-join-" + Date.now(),
           groupId: grp.id,
           senderId: user.id,
@@ -549,9 +577,15 @@
           pinned: false,
           meta: {},
           createdAt: new Date().toISOString()
-        });
+        };
+        store.messages[grp.id].push(joinMsg);
       }
       this.saveStore(store);
+      if (window.cloudSync?.isEnabled()) {
+        window.cloudSync.pushGroup(grp);
+        if (joinMsg) window.cloudSync.pushGroupMessage(grp.id, joinMsg);
+        await window.cloudSync.pullGroupMessages(grp.id);
+      }
       this.activeGroupId = grp.id;
       if (input) input.value = "";
       this.render();
@@ -580,6 +614,9 @@
       if (grp && Array.isArray(grp.members)) {
         grp.members = grp.members.filter(m => m.userId !== targetUserId);
         this.saveStore(store);
+        if (window.cloudSync?.isEnabled()) {
+          window.cloudSync.pushGroup(grp);
+        }
       }
       if (isSelf) {
         this.activeGroupId = null;
@@ -654,6 +691,9 @@
       store.messages[this.activeGroupId] = store.messages[this.activeGroupId] || [];
       store.messages[this.activeGroupId].push(msg);
       this.saveStore(store);
+      if (window.cloudSync?.isEnabled()) {
+        window.cloudSync.pushGroupMessage(this.activeGroupId, msg);
+      }
       this.render();
     }
 
@@ -668,6 +708,9 @@
       if (target) {
         target.pinned = !target.pinned;
         this.saveStore(store);
+        if (window.cloudSync?.isEnabled()) {
+          window.cloudSync.pushGroupMessage(this.activeGroupId, target);
+        }
         this.render();
       }
     }
@@ -691,6 +734,9 @@
         target.meta.votes = target.meta.votes || {};
         target.meta.votes[user.id] = optionIndex;
         this.saveStore(store);
+        if (window.cloudSync?.isEnabled()) {
+          window.cloudSync.pushGroupMessage(this.activeGroupId, target);
+        }
         this.render();
       }
     }
@@ -935,6 +981,9 @@
             quizStorage.saveQuiz(found);
           }
         } catch (e) {}
+      }
+      if (!found && joinCode && window.cloudSync?.isEnabled()) {
+        found = await window.cloudSync.fetchQuizByCode(joinCode);
       }
       if (!found) {
         window.showToast?.("Quiz could not be loaded. Check with your teacher.", "danger");

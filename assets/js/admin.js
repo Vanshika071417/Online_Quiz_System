@@ -51,7 +51,13 @@
         console.warn("Server unavailable for admin users, falling back to local storage:", e);
       }
 
-      // Offline / LocalStorage Fallback
+      // Offline / LocalStorage + Firebase RTDB Fallback
+      if (window.cloudSync?.isEnabled()) {
+        await Promise.all([
+          window.cloudSync.pullUsers(),
+          window.cloudSync.pullAttempts()
+        ]);
+      }
       let localReg = [];
       try {
         localReg = JSON.parse(localStorage.getItem("quizsphere_registered_users") || "[]");
@@ -109,7 +115,13 @@
         console.warn("Server unavailable for admin analytics, falling back to local storage:", e);
       }
 
-      // Offline fallback from window.quizStorage
+      // Offline fallback from window.quizStorage + Firebase RTDB
+      if (window.cloudSync?.isEnabled()) {
+        await Promise.all([
+          window.cloudSync.pullQuizzes(),
+          window.cloudSync.pullAttempts()
+        ]);
+      }
       const quizzes = (window.quizStorage && window.quizStorage.getQuizzes) ? window.quizStorage.getQuizzes() : [];
       const attempts = (window.quizStorage && window.quizStorage.getAttempts) ? window.quizStorage.getAttempts() : [];
 

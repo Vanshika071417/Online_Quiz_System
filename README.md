@@ -18,7 +18,7 @@ An integrated, multi-platform examination platform engineered in Python for **Wi
   * **Student:** `student` / `student123`
   * **Teacher / Faculty:** `faculty` / `faculty123`
   * **Administrator:** `admin` / `admin123`
-* **Mode Note:** GitHub Pages runs the offline-first PWA client (persisting quizzes and attempts in browser `localStorage`). For centralized SQLite persistence, WebSockets, and server-side QR generation (`/api/quizzes/code/{code}/qr`), launch [server.py](server.py) locally.
+* **Mode Note:** GitHub Pages runs the offline-first PWA connected by default to **Firebase Realtime Database** (`https://quiz-40602-default-rtdb.asia-southeast1.firebasedatabase.app`) alongside `localStorage`, so quizzes, student attempts/gradebooks, registered users, and classroom group chats sync across devices. Configurable anytime via **Cloud Settings** on both Web & Desktop; for local FastAPI SQLite + WebSockets + `/api/quizzes/code/{code}/qr`, launch [server.py](server.py).
 
 ---
 
@@ -35,6 +35,7 @@ Both the **Web PWA** ([index.html](index.html) + [assets/js/](assets/js/)) and t
 | **Result Scorecard** | Score, Attempted count, Violations, Certificate, Answer Review | Score, Attempted count, Violations, Certificate PNG, Answer Review |
 | **Quiz Studio CRUD** | Quiz search filter, Multi-question Create/Edit/Delete, Optional Live/End Schedule (`liveFrom` / `liveUntil`), Printable Question Paper, JSON Import/Export | Quiz search filter, Multi-question Create/Edit/Delete, Optional Live/End Schedule (`liveFrom` / `liveUntil`), Printable Question Paper, JSON Import/Export |
 | **Timed Quiz Scheduling** | Optional Go Live At & End At windows (`🕒 Upcoming` / `🟢 Live Now` / `⛔ Ended`), auto-enforced start & auto-submit timer cap | Optional Go Live At & End At windows (`🕒 Upcoming` / `🟢 Live Now` / `⛔ Ended`), auto-enforced start & auto-submit timer cap |
+| **Firebase Cloud Sync** | Real-time bidirectional sync (quizzes, attempts, users, groups & chat) via [firebase-config.js](assets/js/firebase-config.js) + Cloud Settings (`Test`, `Sync Now`) | Real-time bidirectional sync via [firebase_sync.py](firebase_sync.py) + navbar `☁️ Cloud` Settings dialog (`Test`, `Sync Now`) |
 | **AI Quiz Generator** | Topic, Difficulty & Count (`3`/`5`/`8`) with offline fallback | Topic, Difficulty & Count (`3`/`5`/`8`) with offline fallback |
 | **QR Code Sharing** | Scannable QR modal (optional student name), copy link, PNG download | Scannable QR dialog (optional student name), copy link, PNG save |
 | **Teacher Gradebook** | Marks Scored, Attempted, Question Breakdown modal, CSV & JSON Backup | Marks Scored, Attempted, Question Breakdown dialog, CSV & DB Snapshot |

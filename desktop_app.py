@@ -12,6 +12,7 @@ import shutil
 import random
 import sqlite3
 import datetime
+import threading
 from urllib.parse import quote, urlparse, parse_qs
 import tkinter as tk
 from tkinter import messagebox, filedialog
@@ -20,6 +21,7 @@ import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
 from ai_quiz_generator import generate_quiz_with_ai
+from firebase_sync import FirebaseCloudSync
 from tqm_sqc_tools import (
     generate_pareto_chart,
     generate_fishbone_diagram,
@@ -109,6 +111,7 @@ class DatabaseManager:
     """SQLite Database Engine supporting full CRUD, Migrations, and Audit Logs."""
     def __init__(self):
         self.init_db()
+        self.cloud = FirebaseCloudSync()
 
     def get_connection(self):
         conn = sqlite3.connect(DB_PATH)
@@ -431,6 +434,13 @@ class DatabaseManager:
         cursor.execute("SELECT * FROM quizzes WHERE UPPER(join_code) = UPPER(?)", (code.strip(),))
         r = cursor.fetchone()
         conn.close()
+        if not r and hasattr(self, "cloud") and self.cloud.is_enabled():
+            self.cloud.sync_all_with_db(self)
+            conn = self.get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM quizzes WHERE UPPER(join_code) = UPPER(?)", (code.strip(),))
+            r = cursor.fetchone()
+            conn.close()
         if not r:
             return None
         keys = r.keys()
@@ -450,7 +460,7 @@ class DatabaseManager:
             "createdAt": r["created_at"]
         }
 
-    def save_quiz(self, quiz):
+    def save_quiz(self, quiz, sync_cloud=True):
         conn = self.get_connection()
         cursor = conn.cursor()
         join_code = quiz.get("joinCode") or f"QZ-{random.randint(1000, 9999)}"
@@ -476,15 +486,24 @@ class DatabaseManager:
         ))
         conn.commit()
         conn.close()
+        if sync_cloud and hasattr(self, "cloud") and self.cloud.is_enabled():
+            quiz_copy = dict(quiz)
+            quiz_copy["joinCode"] = join_code
+            quiz_copy["teacherName"] = teacher_name
+            quiz_copy["liveFrom"] = live_from
+            quiz_copy["liveUntil"] = live_until
+            self.cloud.push_async(self.cloud.push_quiz, quiz_copy)
 
-    def delete_quiz(self, quiz_id):
+    def delete_quiz(self, quiz_id, sync_cloud=True):
         conn = self.get_connection()
         cursor = conn.cursor()
         cursor.execute("DELETE FROM quizzes WHERE id = ?", (quiz_id,))
         conn.commit()
         conn.close()
+        if sync_cloud and hasattr(self, "cloud") and self.cloud.is_enabled():
+            self.cloud.push_async(self.cloud.delete_quiz, quiz_id)
 
-    def record_attempt(self, attempt):
+    def record_attempt(self, attempt, sync_cloud=True):
         conn = self.get_connection()
         cursor = conn.cursor()
         cursor.execute("PRAGMA table_info(attempts)")
@@ -533,6 +552,57 @@ class DatabaseManager:
                 1 if attempt["passed"] else 0,
                 attempt["cheatViolations"],
                 answers_serialized
+            ))
+        conn.commit()
+        conn.close()
+        if sync_cloud and hasattr(self, "cloud") and self.cloud.is_enabled():
+            payload = dict(attempt)
+            payload["studentName"] = st_name
+            payload["candidateName"] = st_name
+            payload["attemptedQuestions"] = attempted_q
+            payload.setdefault("submittedAt", datetime.datetime.now().isoformat())
+            self.cloud.push_async(self.cloud.push_attempt, payload)
+
+    def record_attempt_if_missing(self, attempt):
+        if not attempt or not attempt.get("id"):
+            return
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT 1 FROM attempts WHERE id = ?", (attempt["id"],))
+        exists = cursor.fetchone()
+        if exists:
+            conn.close()
+            return
+        cursor.execute("PRAGMA table_info(attempts)")
+        cols = [c[1] for c in cursor.fetchall()]
+        st_name = attempt.get("studentName") or attempt.get("candidateName") or "Candidate"
+        total_q = int(attempt.get("totalQuestions", 0) or 0)
+        attempted_q = attempt.get("attemptedQuestions")
+        if attempted_q is None:
+            attempted_q = len([v for v in (attempt.get("answers") or {}).values() if v is not None]) if attempt.get("answers") else total_q
+        answers_serialized = json.dumps(attempt.get("answers") or {})
+        sub_at = attempt.get("submittedAt") or datetime.datetime.now().isoformat()
+        if "candidate_name" in cols:
+            cursor.execute("""
+                INSERT OR IGNORE INTO attempts (id, quiz_id, join_code, quiz_title, teacher_name, student_name, candidate_name, score, total_questions, attempted_questions, percentage, passed, cheat_violations, answers_json, submitted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                attempt["id"], attempt.get("quizId", ""), attempt.get("joinCode", "QZ-1001"),
+                attempt.get("quizTitle", "Quiz"), attempt.get("teacherName", "Prof. Alan Turing"),
+                st_name, st_name, int(attempt.get("score", 0) or 0), total_q, int(attempted_q or 0),
+                int(attempt.get("percentage", 0) or 0), 1 if attempt.get("passed") else 0,
+                int(attempt.get("cheatViolations", 0) or 0), answers_serialized, sub_at
+            ))
+        else:
+            cursor.execute("""
+                INSERT OR IGNORE INTO attempts (id, quiz_id, join_code, quiz_title, teacher_name, student_name, score, total_questions, attempted_questions, percentage, passed, cheat_violations, answers_json, submitted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                attempt["id"], attempt.get("quizId", ""), attempt.get("joinCode", "QZ-1001"),
+                attempt.get("quizTitle", "Quiz"), attempt.get("teacherName", "Prof. Alan Turing"),
+                st_name, int(attempt.get("score", 0) or 0), total_q, int(attempted_q or 0),
+                int(attempt.get("percentage", 0) or 0), 1 if attempt.get("passed") else 0,
+                int(attempt.get("cheatViolations", 0) or 0), answers_serialized, sub_at
             ))
         conn.commit()
         conn.close()
@@ -624,6 +694,13 @@ class DatabaseManager:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", (username.strip(),))
         row = cursor.fetchone()
+        if not row and hasattr(self, "cloud") and self.cloud.is_enabled():
+            conn.close()
+            self.cloud.sync_all_with_db(self)
+            conn = self.get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", (username.strip(),))
+            row = cursor.fetchone()
         if not row:
             conn.close()
             return None
@@ -674,6 +751,18 @@ class DatabaseManager:
         conn.commit()
         conn.close()
 
+        user_payload = {
+            "id": user_id,
+            "username": username,
+            "password": password,
+            "role": role,
+            "full_name": full_name,
+            "department": department,
+            "member_code": member_code
+        }
+        if hasattr(self, "cloud") and self.cloud.is_enabled():
+            self.cloud.push_async(self.cloud.push_user, user_payload)
+
         return True, {
             "id": user_id,
             "username": username,
@@ -682,6 +771,35 @@ class DatabaseManager:
             "department": department,
             "member_code": member_code
         }
+
+    def get_all_users_raw(self):
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, username, password, role, full_name, department, member_code, created_at FROM users ORDER BY created_at ASC")
+        rows = [dict(r) for r in cursor.fetchall()]
+        conn.close()
+        return rows
+
+    def upsert_cloud_user(self, user):
+        if not user or not user.get("username") or not user.get("id"):
+            return
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR id = ?", (user["username"].strip(), user["id"]))
+        if cursor.fetchone():
+            conn.close()
+            return
+        member_code = user.get("member_code") or self._generate_member_code(cursor, user.get("role", "student"))
+        cursor.execute("""
+            INSERT OR IGNORE INTO users (id, username, password, role, full_name, department, member_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            user["id"], user["username"].strip(), user.get("password", "student123"),
+            (user.get("role") or "student").lower(), user.get("full_name", user["username"]),
+            user.get("department", "General"), member_code
+        ))
+        conn.commit()
+        conn.close()
 
     # --- Classroom Groups / Servers CRUD ---
     def get_user_groups(self, user_id=None, role="student"):
@@ -754,9 +872,35 @@ class DatabaseManager:
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (welcome_id, group_id, teacher_id, teacher_code or "TCH-1001", teacher_name, "faculty", "announcement",
               f"Welcome to {name.strip()}! Share invite code {invite_code} with students to join.", 1))
+        welcome_msg = {
+            "id": welcome_id,
+            "groupId": group_id,
+            "senderId": teacher_id,
+            "senderCode": teacher_code or "TCH-1001",
+            "senderName": teacher_name,
+            "senderRole": "faculty",
+            "msgType": "announcement",
+            "content": f"Welcome to {name.strip()}! Share invite code {invite_code} with students to join.",
+            "pinned": True,
+            "meta": {},
+            "createdAt": datetime.datetime.now().isoformat(),
+        }
         conn.commit()
         conn.close()
+        if hasattr(self, "cloud") and self.cloud.is_enabled():
+            grp_payload = self._get_group_by_id(group_id)
+            if grp_payload:
+                self.cloud.push_async(self.cloud.push_group, grp_payload)
+            self.cloud.push_async(self.cloud.push_group_message, group_id, welcome_msg)
         return {"id": group_id, "name": name.strip(), "inviteCode": invite_code}
+
+    def _get_group_by_id(self, group_id):
+        groups = self.get_user_groups(role="admin")
+        return next((g for g in groups if g["id"] == group_id), None)
+
+    def _get_group_message_by_id(self, group_id, msg_id):
+        msgs = self.get_group_messages(group_id)
+        return next((m for m in msgs if m["id"] == msg_id), None)
 
     def join_group_by_code(self, invite_code, user_id, member_code, full_name, role="student"):
         code = (invite_code or "").strip().upper()
@@ -764,6 +908,13 @@ class DatabaseManager:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM groups WHERE UPPER(invite_code) = UPPER(?)", (code,))
         grp = cursor.fetchone()
+        if not grp and hasattr(self, "cloud") and self.cloud.is_enabled():
+            conn.close()
+            self.cloud.sync_all_with_db(self)
+            conn = self.get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM groups WHERE UPPER(invite_code) = UPPER(?)", (code,))
+            grp = cursor.fetchone()
         if not grp:
             conn.close()
             return False, f"No group found with invite code '{code}'."
@@ -773,8 +924,15 @@ class DatabaseManager:
             VALUES (?, ?, ?, ?, ?, ?)
         """, (gm_id, grp["id"], user_id, member_code or "", full_name, (role or "student").lower()))
         conn.commit()
+        grp_id = grp["id"]
+        grp_name = grp["name"]
+        grp_code = grp["invite_code"]
         conn.close()
-        return True, {"groupId": grp["id"], "groupName": grp["name"], "inviteCode": grp["invite_code"]}
+        if hasattr(self, "cloud") and self.cloud.is_enabled():
+            grp_payload = self._get_group_by_id(grp_id)
+            if grp_payload:
+                self.cloud.push_async(self.cloud.push_group, grp_payload)
+        return True, {"groupId": grp_id, "groupName": grp_name, "inviteCode": grp_code}
 
     def remove_group_member(self, group_id, user_id):
         conn = self.get_connection()
@@ -782,6 +940,10 @@ class DatabaseManager:
         cursor.execute("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", (group_id, user_id))
         conn.commit()
         conn.close()
+        if hasattr(self, "cloud") and self.cloud.is_enabled():
+            grp_payload = self._get_group_by_id(group_id)
+            if grp_payload:
+                self.cloud.push_async(self.cloud.push_group, grp_payload)
 
     def get_group_messages(self, group_id):
         conn = self.get_connection()
@@ -817,17 +979,36 @@ class DatabaseManager:
         conn = self.get_connection()
         cursor = conn.cursor()
         msg_id = f"gmsg-{int(time.time() * 1000)}-{random.randint(10, 99)}"
+        created_at = datetime.datetime.now().isoformat()
         cursor.execute("""
-            INSERT INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, quiz_id, quiz_join_code, quiz_title, pinned, meta_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, quiz_id, quiz_join_code, quiz_title, pinned, meta_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             msg_id, group_id, sender_id, sender_code or "", sender_name,
             (sender_role or "student").lower(), msg_type, (content or "").strip(),
             quiz_id or "", quiz_join_code or "", quiz_title or "",
-            1 if pinned else 0, json.dumps(meta or {})
+            1 if pinned else 0, json.dumps(meta or {}), created_at
         ))
         conn.commit()
         conn.close()
+        if hasattr(self, "cloud") and self.cloud.is_enabled():
+            msg_payload = {
+                "id": msg_id,
+                "groupId": group_id,
+                "senderId": sender_id,
+                "senderCode": sender_code or "",
+                "senderName": sender_name,
+                "senderRole": (sender_role or "student").lower(),
+                "msgType": msg_type,
+                "content": (content or "").strip(),
+                "quizId": quiz_id or "",
+                "quizJoinCode": quiz_join_code or "",
+                "quizTitle": quiz_title or "",
+                "pinned": bool(pinned),
+                "meta": meta or {},
+                "createdAt": created_at,
+            }
+            self.cloud.push_async(self.cloud.push_group_message, group_id, msg_payload)
         return msg_id
 
     def toggle_pin_message(self, group_id, msg_id):
@@ -840,6 +1021,10 @@ class DatabaseManager:
             cursor.execute("UPDATE group_messages SET pinned = ? WHERE id = ?", (new_val, msg_id))
             conn.commit()
         conn.close()
+        if row and hasattr(self, "cloud") and self.cloud.is_enabled():
+            msg_payload = self._get_group_message_by_id(group_id, msg_id)
+            if msg_payload:
+                self.cloud.push_async(self.cloud.push_group_message, group_id, msg_payload)
 
     def vote_group_poll(self, group_id, msg_id, user_id, option_index):
         conn = self.get_connection()
@@ -856,6 +1041,57 @@ class DatabaseManager:
             meta["votes"] = votes
             cursor.execute("UPDATE group_messages SET meta_json = ? WHERE id = ?", (json.dumps(meta), msg_id))
             conn.commit()
+        conn.close()
+        if row and hasattr(self, "cloud") and self.cloud.is_enabled():
+            msg_payload = self._get_group_message_by_id(group_id, msg_id)
+            if msg_payload:
+                self.cloud.push_async(self.cloud.push_group_message, group_id, msg_payload)
+
+    def upsert_cloud_group(self, group):
+        if not group or not group.get("id"):
+            return
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT OR REPLACE INTO groups (id, name, subject, description, invite_code, teacher_id, teacher_code, teacher_name, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            group["id"], group.get("name", "Class Group"), group.get("subject", "General"),
+            group.get("description", ""), group.get("inviteCode", f"GRP-{random.randint(1000,9999)}"),
+            group.get("teacherId", "usr-fac-1"), group.get("teacherCode", "TCH-1001"),
+            group.get("teacherName", "Teacher"), group.get("createdAt") or datetime.datetime.now().isoformat()
+        ))
+        for m in (group.get("members") or []):
+            if not isinstance(m, dict) or not m.get("userId"):
+                continue
+            gm_id = f"gm-{group['id']}-{m['userId']}"
+            cursor.execute("""
+                INSERT OR IGNORE INTO group_members (id, group_id, user_id, member_code, full_name, role, joined_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                gm_id, group["id"], m["userId"], m.get("memberCode", ""),
+                m.get("fullName", "Member"), (m.get("role") or "student").lower(),
+                m.get("joinedAt") or datetime.datetime.now().isoformat()
+            ))
+        conn.commit()
+        conn.close()
+
+    def upsert_cloud_group_message(self, msg):
+        if not msg or not msg.get("id") or not msg.get("groupId"):
+            return
+        conn = self.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT OR REPLACE INTO group_messages (id, group_id, sender_id, sender_code, sender_name, sender_role, msg_type, content, quiz_id, quiz_join_code, quiz_title, pinned, meta_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            msg["id"], msg["groupId"], msg.get("senderId", ""), msg.get("senderCode", ""),
+            msg.get("senderName", "User"), (msg.get("senderRole") or "student").lower(),
+            msg.get("msgType", "text"), msg.get("content", ""), msg.get("quizId", ""),
+            msg.get("quizJoinCode", ""), msg.get("quizTitle", ""), 1 if msg.get("pinned") else 0,
+            json.dumps(msg.get("meta") or {}), msg.get("createdAt") or datetime.datetime.now().isoformat()
+        ))
+        conn.commit()
         conn.close()
 
     def get_admin_users_with_stats(self):
@@ -1128,6 +1364,17 @@ class OnlineQuizDesktopApp(ctk.CTk):
         self.update_nav_session_state()
         self.switch_nav_view("login")
 
+        # Background Firebase Realtime Database sync on startup
+        if hasattr(self.db, "cloud") and self.db.cloud.is_enabled():
+            def _bg_sync():
+                ok, _ = self.db.cloud.sync_all_with_db(self.db)
+                if ok:
+                    try:
+                        self.after(0, self.refresh_current_view)
+                    except Exception:
+                        pass
+            threading.Thread(target=_bg_sync, daemon=True).start()
+
     # =========================================================================
     # ACCESSIBILITY & SCALING HELPERS
     # =========================================================================
@@ -1322,6 +1569,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 text_color="#ffffff" if self.minimalist_focus_mode else c["btn_neutral_text"],
                 hover_color=c["accent_hover"] if self.minimalist_focus_mode else c["btn_neutral_hover"]
             )
+        if hasattr(self, "cloud_btn"):
+            self.cloud_btn.configure(fg_color=c["btn_neutral"], text_color=c["btn_neutral_text"], hover_color=c["btn_neutral_hover"])
         if hasattr(self, "user_chip_btn"):
             self.user_chip_btn.configure(fg_color=c["badge_cyan_bg"], text_color=c["badge_cyan_text"], hover_color=c["bg_card_hover"])
         if hasattr(self, "logout_btn"):
@@ -1563,6 +1812,19 @@ class OnlineQuizDesktopApp(ctk.CTk):
         )
         self.focus_btn.pack(side="left", padx=3)
 
+        self.cloud_btn = ctk.CTkButton(
+            controls_frame,
+            text="☁️ Cloud",
+            width=78,
+            height=34,
+            font=self.scaled_font(11, weight="bold"),
+            fg_color=c["btn_neutral"],
+            text_color=c["btn_neutral_text"],
+            hover_color=c["btn_neutral_hover"],
+            command=self.open_cloud_settings_dialog
+        )
+        self.cloud_btn.pack(side="left", padx=3)
+
         # Candidate / User Name Pill
         self.user_chip_btn = ctk.CTkButton(
             controls_frame,
@@ -1668,6 +1930,76 @@ class OnlineQuizDesktopApp(ctk.CTk):
             self.switch_nav_view("login")
         else:
             self.show_user_profile_modal()
+
+    def open_cloud_settings_dialog(self):
+        c = self.get_theme_colors()
+        cfg = self.db.cloud.get_config()
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("☁️ Firebase Cloud Sync Settings")
+        dialog.geometry("540x430")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.configure(fg_color=c["bg_primary"])
+
+        box = ctk.CTkFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        box.pack(fill="both", expand=True, padx=20, pady=20)
+
+        ctk.CTkLabel(box, text="☁️ Firebase Realtime Database Sync", font=self.scaled_font(17, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18, pady=(16, 4))
+        ctk.CTkLabel(box, text="Syncs quizzes, submissions, users & group chats across Web and Desktop.", font=self.scaled_font(11), text_color=c["text_secondary"]).pack(anchor="w", padx=18, pady=(0, 12))
+
+        ctk.CTkLabel(box, text="Firebase Realtime Database URL:", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18)
+        url_in = ctk.CTkEntry(box, height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        url_in.insert(0, cfg.get("database_url", ""))
+        url_in.pack(fill="x", padx=18, pady=(4, 10))
+
+        ctk.CTkLabel(box, text="Database Auth Token / Secret (Optional):", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18)
+        tok_in = ctk.CTkEntry(box, height=36, show="*", placeholder_text="Leave blank for public/test-mode RTDB", fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        if cfg.get("api_key"):
+            tok_in.insert(0, cfg["api_key"])
+        tok_in.pack(fill="x", padx=18, pady=(4, 10))
+
+        enabled_var = tk.BooleanVar(value=bool(cfg.get("enabled", True)))
+        ctk.CTkCheckBox(box, text="Enable Automatic Firebase Sync", variable=enabled_var, font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18, pady=(2, 8))
+
+        last_sync = cfg.get("last_sync_at") or "Never"
+        status_lbl = ctk.CTkLabel(box, text=f"🟢 Ready • Last sync: {last_sync}", font=self.scaled_font(11, weight="bold"), text_color="#10b981", wraplength=470, justify="left")
+        status_lbl.pack(anchor="w", padx=18, pady=(2, 12))
+
+        def do_test():
+            self.db.cloud.save_config(database_url=url_in.get(), api_key=tok_in.get(), enabled=enabled_var.get())
+            ok, lat, msg = self.db.cloud.test_connection()
+            status_lbl.configure(text=("🟢 " if ok else "🔴 ") + msg, text_color="#10b981" if ok else "#ef4444")
+
+        def do_sync():
+            self.db.cloud.save_config(database_url=url_in.get(), api_key=tok_in.get(), enabled=enabled_var.get())
+            ok, res = self.db.cloud.sync_all_with_db(self.db)
+            if ok:
+                status_lbl.configure(
+                    text=f"🟢 Synced {res.get('quizzes', 0)} quizzes, {res.get('attempts', 0)} attempts, {res.get('groups', 0)} groups",
+                    text_color="#10b981"
+                )
+                self.refresh_current_view()
+            else:
+                status_lbl.configure(text=f"🔴 Sync failed: {res.get('error', 'Error')}", text_color="#ef4444")
+
+        def do_reset():
+            c_def = self.db.cloud.reset_default_config()
+            url_in.delete(0, "end")
+            url_in.insert(0, c_def["database_url"])
+            tok_in.delete(0, "end")
+            enabled_var.set(True)
+            status_lbl.configure(text=f"🟢 Reset to default Firebase URL", text_color="#10b981")
+
+        def do_save_close():
+            do_sync()
+            dialog.destroy()
+
+        btn_row = ctk.CTkFrame(box, fg_color="transparent")
+        btn_row.pack(fill="x", padx=18, pady=(4, 14))
+        ctk.CTkButton(btn_row, text="🧪 Test", width=86, height=34, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=do_test).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(btn_row, text="🔄 Sync Now", width=102, height=34, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=do_sync).pack(side="left", padx=(0, 6))
+        ctk.CTkButton(btn_row, text="↩ Default", width=88, height=34, font=self.scaled_font(11), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=do_reset).pack(side="left")
+        ctk.CTkButton(btn_row, text="Save & Sync", width=116, height=34, font=self.scaled_font(11, weight="bold"), fg_color=c["btn_cyan"], hover_color=c["btn_cyan_hover"], text_color=c["btn_cyan_text"], command=do_save_close).pack(side="right")
 
     def handle_login_success(self, user):
         self.logged_in_user = dict(user)

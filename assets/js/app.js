@@ -452,6 +452,12 @@ window.openLeaderboardHistoryModal = async function() {
   }
 
   let attempts = (window.quizStorage?.getAttempts() || []).slice();
+  if (window.cloudSync?.isEnabled()) {
+    try {
+      const synced = await window.cloudSync.pullAttempts();
+      if (Array.isArray(synced)) attempts = synced.slice();
+    } catch (e) {}
+  }
   try {
     const res = await fetch("/api/teacher/reports");
     if (res.ok) {
@@ -575,13 +581,25 @@ window.switchLeaderboardTab = function(tab) {
 };
 
 // Cloud Settings Modal
+window.updateCloudStatusBanner = function(text = null, isOk = true) {
+  const banner = document.getElementById("cloudStatusBanner");
+  if (!banner) return;
+  const cfg = quizStorage.getCloudConfig() || {};
+  const lastSync = cfg.lastSyncAt ? ` • Last synced ${new Date(cfg.lastSyncAt).toLocaleTimeString()}` : "";
+  banner.textContent = text || `🟢 Firebase RTDB connected: ${cfg.databaseUrl || ""}${lastSync}`;
+  banner.style.color = isOk ? "var(--accent-success)" : "var(--accent-danger)";
+  banner.style.borderColor = isOk ? "rgba(16, 185, 129, 0.35)" : "rgba(239, 68, 68, 0.35)";
+  banner.style.background = isOk ? "rgba(16, 185, 129, 0.12)" : "rgba(239, 68, 68, 0.10)";
+};
+
 window.openCloudSettingsModal = function() {
   const modal = document.getElementById("cloudSettingsModal");
   const config = quizStorage.getCloudConfig();
   if (config) {
-    document.getElementById("cloudProjectId").value = config.projectId || "";
+    document.getElementById("cloudProjectId").value = config.databaseUrl || config.projectId || "";
     document.getElementById("cloudApiKey").value = config.apiKey || "";
   }
+  window.updateCloudStatusBanner();
   if (modal) modal.classList.add("open");
 };
 
@@ -590,11 +608,52 @@ window.closeCloudSettingsModal = function() {
   if (modal) modal.classList.remove("open");
 };
 
-window.saveCloudConfig = function() {
-  const projectId = document.getElementById("cloudProjectId").value.trim();
+window.testCloudConnection = async function() {
+  const databaseUrl = document.getElementById("cloudProjectId").value.trim();
   const apiKey = document.getElementById("cloudApiKey").value.trim();
-  quizStorage.setCloudConfig({ projectId, apiKey, connectedAt: new Date().toISOString() });
-  window.showToast("Cloud configuration saved successfully!", "success");
+  quizStorage.setCloudConfig({ databaseUrl, apiKey, enabled: true });
+  window.updateCloudStatusBanner("⏳ Testing Firebase Realtime Database connection...", true);
+  const res = await window.cloudSync.testConnection();
+  if (res.ok) {
+    window.updateCloudStatusBanner(`🟢 Connected to ${res.url} (${res.latencyMs} ms)`, true);
+    window.showToast(`Firebase RTDB connected (${res.latencyMs} ms)!`, "success");
+  } else {
+    window.updateCloudStatusBanner(`🔴 Connection failed: ${res.error}`, false);
+    window.showToast(`Firebase connection error: ${res.error}`, "danger");
+  }
+};
+
+window.syncCloudNow = async function() {
+  window.updateCloudStatusBanner("🔄 Syncing quizzes, attempts, users & groups with Firebase...", true);
+  const res = await window.cloudSync.syncAll();
+  if (res.ok) {
+    renderStudentCatalog();
+    examinerStudio.init();
+    window.groupsManager?.render();
+    window.adminPanel?.loadAllData();
+    const c = res.counts || {};
+    window.updateCloudStatusBanner(`🟢 Synced ${c.quizzes || 0} quizzes, ${c.attempts || 0} attempts, ${c.groups || 0} groups`, true);
+    window.showToast("Cloud sync complete!", "success");
+  } else {
+    window.updateCloudStatusBanner(`🔴 Sync failed: ${res.error}`, false);
+    window.showToast(`Sync failed: ${res.error}`, "danger");
+  }
+};
+
+window.resetDefaultCloudConfig = function() {
+  const cfg = window.cloudSync.resetDefaultConfig();
+  document.getElementById("cloudProjectId").value = cfg.databaseUrl;
+  document.getElementById("cloudApiKey").value = "";
+  window.updateCloudStatusBanner(`🟢 Reset to default Firebase URL: ${cfg.databaseUrl}`, true);
+  window.showToast("Restored default Firebase Realtime Database URL.", "info");
+};
+
+window.saveCloudConfig = async function() {
+  const databaseUrl = document.getElementById("cloudProjectId").value.trim();
+  const apiKey = document.getElementById("cloudApiKey").value.trim();
+  quizStorage.setCloudConfig({ databaseUrl, apiKey, enabled: true });
+  window.showToast("Firebase configuration saved — syncing...", "success");
+  await window.syncCloudNow();
   closeCloudSettingsModal();
 };
 
@@ -619,6 +678,10 @@ window.joinByCodeWeb = async function() {
     } catch (e) {
       /* network lookup fallback */
     }
+  }
+
+  if (!found && window.cloudSync?.isEnabled()) {
+    found = await window.cloudSync.fetchQuizByCode(code);
   }
 
   if (found) {
@@ -891,6 +954,18 @@ document.addEventListener("DOMContentLoaded", () => {
   examinerStudio.init();
   if (window.adminPanel) {
     window.adminPanel.init();
+  }
+
+  // Background Firebase Realtime Database sync on startup
+  if (window.cloudSync?.isEnabled()) {
+    window.cloudSync.syncAll().then(res => {
+      if (res && res.ok) {
+        renderStudentCatalog();
+        examinerStudio.init();
+        window.groupsManager?.render();
+        window.adminPanel?.loadAllData();
+      }
+    }).catch(() => {});
   }
 
   // Search in student catalog
