@@ -1,13 +1,23 @@
 """
-Generate Review 1, 2, 3 & 4 Comprehensive PowerPoint Presentation (.pptx)
+Generate Review 1, 2, 3 & 4 Comprehensive 25-Slide PowerPoint Presentation (.pptx)
 and High-DPI Visual Charts (FMEA RPN Chart + House of Quality Diagram)
 styled in the user's Earlier Presentation Theme (Warm Cream #F7F5F1, Crisp White
 #FFFFFF cards, Sage Teal #568A80, Terracotta #D0805C, Ochre #CD972B, Charcoal #2C3431).
 
+Incorporates full TQM process completeness:
+- Complete 12-step unbroken assessment chain + SIPOC
+- Role-wise process flows (Student, Faculty, Admin, Coordinator, Proctor)
+- Stakeholder Layman Need -> Formal SRS Traceability Matrix
+- Quality Targets vs. Observed Test Evidence (no unsupported absolute claims)
+- Prioritized 5 Core Modules (P0) + Supporting Modules (P1)
+- Attempt & Score Ledger Equations + Operational Control/Trigger Logic
+- Forensic Audit Log Schema (Txn ID, User, Date/Time, Action, Old/New, Reason)
+- End-to-End Pre-Exam / Live Exam / Post-Exam FMEA + Stakeholder + HOQ + SQC
+
 Outputs:
 - docs/assets/fmea_rpn_chart.png
 - docs/assets/hoq_diagram.png
-- QuizSphere_Review_Presentation.pptx (23 widescreen 16:9 slides, preserving cover & Thank You slides)
+- QuizSphere_Review_Presentation.pptx (25 widescreen 16:9 slides, preserving cover & Thank You slides)
 """
 
 import os
@@ -58,7 +68,6 @@ def generate_fmea_rpn_chart(out_path):
     draw.text((38, 18), "Avg Initial RPN vs. Revised RPN Across Project Modules (M1–M9)", fill=CHARCOAL, font=f_title)
     draw.text((38, 52), "Portfolio Avg RPN dropped 171.1 -> 19.4 (-88.6%) | Every module reduced below RPN = 50 safe threshold", fill=MUTED, font=f_sub)
 
-    # Legend (top-right, clear of plot)
     draw.rectangle([975, 22, 998, 42], fill=TERRACOTTA)
     draw.text((1006, 20), "Avg Initial RPN", fill=CHARCOAL, font=f_lbl)
     draw.rectangle([1145, 22, 1168, 42], fill=SAGE)
@@ -161,7 +170,7 @@ def generate_hoq_diagram(out_path):
     n_hows = 8
     col_w = 104
     mat_x0 = wt_x1
-    mat_x1 = mat_x0 + n_hows * col_w  # 1337
+    mat_x1 = mat_x0 + n_hows * col_w
     bench_x0 = mat_x1 + 16
     bench_x1 = 1730
 
@@ -171,15 +180,13 @@ def generate_hoq_diagram(out_path):
     mat_y0 = how_hdr_y1
     n_whats = 10
     row_h = 44
-    mat_y1 = mat_y0 + n_whats * row_h  # 755
+    mat_y1 = mat_y0 + n_whats * row_h
 
-    # Title area top-left
     draw.text((30, 20), "HOUSE OF QUALITY (QFD)", fill=SAGE_DARK, font=f_h1)
     draw.text((30, 52), "Customer WHATs -> Technical HOWs", fill=CHARCOAL, font=f_bold)
     draw.text((30, 82), "Relationships:  [9] Strong (Sage)   [3] Moderate (Blue)   [1] Weak (Ochre)", fill=MUTED, font=f_reg)
     draw.text((30, 108), "Roof Synergies:  ++ Strong Positive   + Positive   - Trade-off", fill=MUTED, font=f_reg)
 
-    # Roof triangle & lattice
     mid_x = (mat_x0 + mat_x1) / 2
     roof_h = 192.0
     apex_y = roof_base_y - roof_h
@@ -238,7 +245,7 @@ def generate_hoq_diagram(out_path):
             draw.text((x0 + (col_w - tw) / 2, how_hdr_y0 + 34 + li * 20), line, fill=WHITE, font=f_xs)
 
     draw.rectangle([bench_x0, how_hdr_y0, bench_x1, how_hdr_y1], fill=SAGE, outline=BORDER, width=2)
-    draw.text((bench_x0 + 48, how_hdr_y0 + 14), "Competitive Benchmark (1–5)", fill=WHITE, font=f_bold)
+    draw.text((bench_x0 + 36, how_hdr_y0 + 14), "Feature Coverage Benchmark (1–5)", fill=WHITE, font=f_bold)
     draw.ellipse([bench_x0 + 18, how_hdr_y0 + 50, bench_x0 + 30, how_hdr_y0 + 62], fill=(220, 252, 231))
     draw.text((bench_x0 + 36, how_hdr_y0 + 47), "QuizSphere Pro (5.0)", fill=(220, 252, 231), font=f_sm)
     draw.polygon([(bench_x0 + 210, how_hdr_y0 + 49), (bench_x0 + 217, how_hdr_y0 + 56), (bench_x0 + 210, how_hdr_y0 + 63), (bench_x0 + 203, how_hdr_y0 + 56)], fill=(254, 243, 199))
@@ -342,10 +349,8 @@ def build_review_presentation():
     generate_fmea_rpn_chart(fmea_chart_path)
     generate_hoq_diagram(hoq_chart_path)
 
-    # Load exact earlier template (Warm Cream #F7F5F1, Raleway/JasmineUPC, Cover & Thank You graphics)
     prs = Presentation(template_path)
 
-    # Palette mapped to earlier template theme1.xml
     CHARCOAL = RGBColor(44, 52, 49)         # #2C3431 Primary Ink
     MUTED_INK = RGBColor(90, 103, 104)      # #5A6768 Muted Slate
     CARD_BG = RGBColor(255, 255, 255)       # #FFFFFF Pure White Cards
@@ -365,7 +370,7 @@ def build_review_presentation():
     FONT_TITLE = "Raleway"
     FONT_BODY = "Raleway"
 
-    # Customize Slide 0 (Title Cover) and Slide 16 (Thank You) BEFORE adding/deleting so partnames never collide
+    # Edit Slide 0 (Cover) and Slide 16 (Thank You) BEFORE deleting/adding slides
     cover = prs.slides[0]
     for sh in cover.shapes:
         if sh.has_text_frame and "Online Quiz System" in sh.text_frame.text:
@@ -393,9 +398,9 @@ def build_review_presentation():
             p_main.line_spacing = 1.12
 
             p_sub = tf.add_paragraph()
-            p_sub.text = "Cloud Quiz PWA + Desktop · Stakeholders, Module FMEA & House of Quality (HOQ)"
+            p_sub.text = "Process-Complete Assessment Chain · Stakeholders, Module FMEA & House of Quality (HOQ)"
             p_sub.font.name = FONT_BODY
-            p_sub.font.size = Pt(14)
+            p_sub.font.size = Pt(13.5)
             p_sub.font.color.rgb = MUTED_INK
             p_sub.space_before = Pt(14)
 
@@ -426,7 +431,6 @@ def build_review_presentation():
             p3.font.color.rgb = MUTED_INK
             p3.space_before = Pt(6)
 
-    # Customize preserved Thank You slide (still at index 16 until cleanup below)
     thanks_sl = prs.slides[16]
     sub_ty = thanks_sl.shapes.add_textbox(Inches(6.60), Inches(3.25), Inches(5.90), Inches(1.8))
     tf_ty = sub_ty.text_frame
@@ -438,18 +442,17 @@ def build_review_presentation():
     p_ty1.font.bold = True
     p_ty1.font.color.rgb = SAGE_DEEP
     p_ty2 = tf_ty.add_paragraph()
-    p_ty2.text = "BBAT104 TQM · Baseline System 9 · Goal Q20\nReviews 1–4 Complete · Ready for Live Demo & Viva!"
+    p_ty2.text = "BBAT104 TQM · Baseline System 9 · Goal Q20\nReviews 1–4 Complete · Process-Traceable & Demo Ready!"
     p_ty2.font.name = FONT_BODY
     p_ty2.font.size = Pt(13)
     p_ty2.font.color.rgb = MUTED_INK
     p_ty2.space_before = Pt(8)
 
-    TOTAL_SLIDES = 23
-    title_only_layout = prs.slide_layouts[23]  # 'Title Only' from original template
+    TOTAL_SLIDES = 25
+    title_only_layout = prs.slide_layouts[23]
 
     def new_content_slide(title_text, category_text, slide_num):
         sl = prs.slides.add_slide(title_only_layout)
-        # Clear footer/date clutter and style slide number + native title cleanly
         for sh in list(sl.shapes):
             nm = sh.name.lower()
             if "footer" in nm or "date" in nm:
@@ -480,11 +483,10 @@ def build_review_presentation():
                 pt = tft.paragraphs[0]
                 pt.text = title_text
                 pt.font.name = FONT_TITLE
-                pt.font.size = Pt(22)
+                pt.font.size = Pt(21.5)
                 pt.font.bold = True
                 pt.font.color.rgb = CHARCOAL
 
-        # Uppercase category tag above native title
         sub_box = sl.shapes.add_textbox(Inches(0.65), Inches(0.22), Inches(11.0), Inches(0.28))
         tf_sub = sub_box.text_frame
         tf_sub.margin_top = tf_sub.margin_bottom = tf_sub.margin_left = tf_sub.margin_right = 0
@@ -495,7 +497,6 @@ def build_review_presentation():
         p_sub.font.bold = True
         p_sub.font.color.rgb = SAGE_DEEP
 
-        # Subtle Warm Sage divider line below header
         rule = sl.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.65), Inches(1.30), Inches(12.03), Inches(0.025))
         rule.fill.solid()
         rule.fill.fore_color.rgb = CARD_BORDER
@@ -516,7 +517,7 @@ def build_review_presentation():
             stripe.line.fill.background()
         return card
 
-    def style_table_cell(cell, text, font_size=9.5, bold=False, color=CHARCOAL, bg_color=CARD_BG, align=PP_ALIGN.LEFT):
+    def style_table_cell(cell, text, font_size=9.2, bold=False, color=CHARCOAL, bg_color=CARD_BG, align=PP_ALIGN.LEFT):
         cell.fill.solid()
         cell.fill.fore_color.rgb = bg_color
         cell.vertical_anchor = MSO_ANCHOR.MIDDLE
@@ -535,40 +536,40 @@ def build_review_presentation():
         p.alignment = align
 
     # =========================================================================
-    # SLIDE 2: Review 1 & 2 Incorporation & Post-Review Upgrades
+    # SLIDE 2: Review 1 & 2 Fixes + Process Completeness Additions
     # =========================================================================
-    s2 = new_content_slide("Review 1 & 2 Corrections Incorporated + Platform Upgrades (v4.13)", "NOTICE COMPLIANCE · CONTINUOUS IMPROVEMENT LOG", 2)
+    s2 = new_content_slide("Review 1 & 2 Fixes + Process-Completeness Upgrades (v4.13)", "NOTICE & FACULTY FEEDBACK ALIGNMENT", 2)
 
     add_card(s2, Inches(0.65), Inches(1.52), Inches(5.8), Inches(5.45), stripe_color=OCHRE_GOLD)
     b2l = s2.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.35), Inches(5.05))
     tf2l = b2l.text_frame
     tf2l.word_wrap = True
     p = tf2l.paragraphs[0]
-    p.text = "REVIEW 1 & 2 CORRECTIONS & SLIDE FIXES"
+    p.text = "REVIEW 1 & 2 FIXES + RUBRIC COMPLETENESS"
     p.font.name = FONT_TITLE
     p.font.size = Pt(11.5)
     p.font.bold = True
     p.font.color.rgb = OCHRE_DEEP
     p.space_after = Pt(8)
     fixes_r12 = [
-        ("Slide Layout & Overlap Cleanup", "Fixed overlapping titles (Slides 1, 2, 4, 11) and enlarged KPI boxes so '100.0%' fits on 1 line."),
-        ("Duplicate KPI & Typo Resolution", "Corrected 'records stock attempts' -> 'records student attempts' and removed duplicate Accuracy card."),
-        ("Test Metric Traceability", "Aligned test count to exact executable scope: 7/7 pytest checks + live E2E verification."),
-        ("Module-Level FMEA Granularity", "Expanded 5-row FMEA into 14 failure modes mapped across all 9 project modules in Excel."),
-        ("Complete Review 3 & 4 Additions", "Added Working GitHub & Live Pages proof, Stakeholder Sheet, Module FMEA & House of Quality (HOQ)."),
+        ("Complete 12-Step Workflow + Role Flows", "Mapped full chain from Syllabus/Bank to Ledger/Audit and role-wise process flows for all 5 user roles."),
+        ("Stakeholder Layman -> SRS Traceability", "Added plain-English stakeholder expectations mapped cleanly to FR/NFR IDs, targets, and modules."),
+        ("Attempt Ledger & Trigger Logic", "Defined explicit attempt/score ledger equations and schedule/proctor/backup trigger rules."),
+        ("Forensic Audit Log & End-to-End FMEA", "Added full Audit Log schema (Txn ID, Old/New value, Reason) and Pre/Live/Post-Exam FMEA."),
+        ("Measured Targets (No Empty Absolutes)", "Reframed quality goals as Quality Objectives / Targets backed by observed pytest & E2E evidence."),
     ]
     for title, desc in fixes_r12:
         pt = tf2l.add_paragraph()
         pt.text = f"✔ {title}:"
         pt.font.name = FONT_BODY
         pt.font.bold = True
-        pt.font.size = Pt(10.5)
+        pt.font.size = Pt(10.3)
         pt.font.color.rgb = CHARCOAL
         pt.space_before = Pt(5)
         pd = tf2l.add_paragraph()
         pd.text = f"   {desc}"
         pd.font.name = FONT_BODY
-        pd.font.size = Pt(9.5)
+        pd.font.size = Pt(9.3)
         pd.font.color.rgb = MUTED_INK
 
     add_card(s2, Inches(6.7), Inches(1.52), Inches(5.98), Inches(5.45), stripe_color=SAGE_TEAL)
@@ -576,31 +577,31 @@ def build_review_presentation():
     tf2r = b2r.text_frame
     tf2r.word_wrap = True
     p = tf2r.paragraphs[0]
-    p.text = "NEW PRODUCTION FEATURES BUILT (v4.1 → v4.13)"
+    p.text = "DEPLOYED PRODUCTION WORK (v4.13) & R3/R4 FILES"
     p.font.name = FONT_TITLE
     p.font.size = Pt(11.5)
     p.font.bold = True
     p.font.color.rgb = SAGE_DEEP
     p.space_after = Pt(8)
     upgrades = [
-        ("Firebase RTDB + GitHub Pages PWA", "Live cloud-synced website synced 1:1 with Windows Desktop across quizzes, attempts, users & groups."),
+        ("Firebase RTDB + GitHub Pages PWA", "Live cloud-synced website synced 1:1 with Desktop App across quizzes, attempts, users & groups."),
         ("Unique Member IDs & Classroom Groups", "Auto STU/TCH/ADM-XXXX IDs; GRP-XXXX groups with QR invite, live chat, polls & in-chat Quiz Launch."),
         ("Optional Timed Quiz Scheduling", "Teachers set optional Go Live At / End At windows (Upcoming / Live / Ended) with auto timer cap."),
-        ("Student Scan QR & Role Governance", "Camera/Image/Link QR Scanner for Quizzes & Groups; Cloud Sync Settings locked to Admin only."),
-        ("Mobile Web Optimization & Focus Mode", "Responsive 360px/390px mobile UI, bottom-sheet modals, Focus Mode & Question Breakdown Gradebook."),
+        ("Student Scan QR & Role Governance", "Camera/Image/Link QR Scanner for Quizzes & Groups; Cloud Sync Settings restricted to Admin only."),
+        ("Review 3 & 4 Excel Workbooks", "Live formula workbooks for Stakeholder Analysis, Module-Mapped FMEA & House of Quality (HOQ)."),
     ]
     for title, desc in upgrades:
         pt = tf2r.add_paragraph()
         pt.text = f"★ {title}:"
         pt.font.name = FONT_BODY
         pt.font.bold = True
-        pt.font.size = Pt(10.5)
+        pt.font.size = Pt(10.3)
         pt.font.color.rgb = SAGE_DEEP
         pt.space_before = Pt(5)
         pd = tf2r.add_paragraph()
         pd.text = f"   {desc}"
         pd.font.name = FONT_BODY
-        pd.font.size = Pt(9.5)
+        pd.font.size = Pt(9.3)
         pd.font.color.rgb = CHARCOAL
 
     # =========================================================================
@@ -673,52 +674,52 @@ def build_review_presentation():
         pd.font.color.rgb = CHARCOAL
 
     # =========================================================================
-    # SLIDE 4: Vision, Mission & Quality Objectives O1-O5
+    # SLIDE 4: Vision, Mission & Quality Objectives / Targets O1-O5
     # =========================================================================
-    s4 = new_content_slide("Vision, Mission & Measurable Quality Objectives (O1–O5)", "REVIEW 1 · QUALITY CHARTER", 4)
+    s4 = new_content_slide("Vision, Mission & Measurable Quality Targets (O1–O5)", "REVIEW 1 · QUALITY CHARTER (OBJECTIVES / TARGETS)", 4)
 
     add_card(s4, Inches(0.65), Inches(1.52), Inches(12.03), Inches(1.48), stripe_color=SAGE_TEAL)
     b4t = s4.shapes.add_textbox(Inches(0.88), Inches(1.68), Inches(11.55), Inches(1.22))
     tf4t = b4t.text_frame
     tf4t.word_wrap = True
     p = tf4t.paragraphs[0]
-    p.text = "VISION: An examination ecosystem where zero unrecorded answers, zero grading latency, and zero undetected infractions occur."
+    p.text = "VISION TARGET: Build an assessment environment targeting zero unrecorded answers, sub-250ms grading turnaround, and full infraction traceability."
     p.font.name = FONT_BODY
-    p.font.size = Pt(12)
+    p.font.size = Pt(11.8)
     p.font.bold = True
     p.font.color.rgb = SAGE_DEEP
     p2 = tf4t.add_paragraph()
-    p2.text = "MISSION: Deliver a 1:1 synchronized Web PWA & Desktop platform that records student attempts atomically, monitors exam integrity via active proctoring, auto-grades in <250ms, and enforces strict RBAC traceability."
+    p2.text = "MISSION: Deliver a 1:1 synchronized Web PWA & Desktop platform that records student attempts in an atomic ledger, logs focus-loss events during proctored exams, auto-grades rapidly, and enforces traceable RBAC."
     p2.font.name = FONT_BODY
-    p2.font.size = Pt(10.8)
+    p2.font.size = Pt(10.6)
     p2.font.color.rgb = CHARCOAL
     p2.space_before = Pt(6)
 
     objs = [
-        ("O1", "Zero lost submissions on any student attempt via offline local cache + atomic Firebase RTDB / SQLite flush.", SLATE_BLUE),
-        ("O2", "100% transactional atomicity: every submission either saves completely with question breakdown or fails safely.", SAGE_TEAL),
-        ("O3", "100% audit traceability: unique STU/TCH/ADM IDs, proctor violations, and activity timestamps logged.", OCHRE_GOLD),
-        ("O4", "Automated timestamped database backups stored in backups/ plus RFC-4180 CSV gradebook & roster exports.", OLIVE_GREEN),
-        ("O5", "Poka-Yoke validation & scheduled window guards prevent blank inputs, malformed MCQs, and out-of-window joins.", TERRACOTTA),
+        ("O1 Target", "Achieve 0 unrecorded answers on interrupted/offline attempts via local autosave cache + atomic DB/RTDB flush.", SLATE_BLUE),
+        ("O2 Target", "Maintain transactional atomicity on submission so every attempt ledger row saves with complete Q&A breakdown.", SAGE_TEAL),
+        ("O3 Target", "Capture audit trail entries (Txn ID, user, timestamp, old/new value, reason) for key state & proctor events.", OCHRE_GOLD),
+        ("O4 Target", "Automate timestamped SQLite backups in backups/ alongside RFC-4180 CSV gradebook & roster exports.", OLIVE_GREEN),
+        ("O5 Target", "Enforce Poka-Yoke input validation & liveFrom/liveUntil gates to prevent malformed quizzes & out-of-window entry.", TERRACOTTA),
     ]
     for i, (code, desc, col) in enumerate(objs):
         top_pos = Inches(3.24 + i * 0.75)
-        add_card(s4, Inches(0.65), top_pos, Inches(1.15), Inches(0.62), stripe_color=col)
-        bl = s4.shapes.add_textbox(Inches(0.65), top_pos + Inches(0.15), Inches(1.15), Inches(0.36))
+        add_card(s4, Inches(0.65), top_pos, Inches(1.38), Inches(0.62), stripe_color=col)
+        bl = s4.shapes.add_textbox(Inches(0.65), top_pos + Inches(0.16), Inches(1.38), Inches(0.36))
         p = bl.text_frame.paragraphs[0]
         p.text = code
         p.font.name = FONT_TITLE
-        p.font.size = Pt(13)
+        p.font.size = Pt(11.5)
         p.font.bold = True
         p.font.color.rgb = col
         p.alignment = PP_ALIGN.CENTER
 
-        add_card(s4, Inches(1.95), top_pos, Inches(10.73), Inches(0.62))
-        br = s4.shapes.add_textbox(Inches(2.18), top_pos + Inches(0.15), Inches(10.3), Inches(0.36))
+        add_card(s4, Inches(2.15), top_pos, Inches(10.53), Inches(0.62))
+        br = s4.shapes.add_textbox(Inches(2.35), top_pos + Inches(0.15), Inches(10.1), Inches(0.36))
         p = br.text_frame.paragraphs[0]
         p.text = desc
         p.font.name = FONT_BODY
-        p.font.size = Pt(10.8)
+        p.font.size = Pt(10.5)
         p.font.color.rgb = CHARCOAL
 
     # =========================================================================
@@ -740,7 +741,7 @@ def build_review_presentation():
     q_ideas = [
         ("1. Error Prevention at Source (Poka-Yoke)", "Blank questions, missing answer keys, out-of-range durations, and malformed Join/Group codes are hard-blocked before save."),
         ("2. Controlled Assessment Workflow", "Teacher Authors -> Optional Live/End Window -> Code/QR Issued -> Student Focus Exam -> Atomic Auto-Grade. Steps cannot be bypassed."),
-        ("3. Continuous Telemetry & SQC Loop", "Violation counters, gradebook breakdowns, and error logs feed directly into FMEA, Pareto 80/20, and Fishbone audits."),
+        ("3. Continuous Telemetry & SQC Loop", "Violation counters, gradebook breakdowns, and audit logs feed directly into FMEA, Pareto 80/20, and Fishbone reviews."),
     ]
     for q_t, q_d in q_ideas:
         pt = tfl5.add_paragraph()
@@ -768,11 +769,11 @@ def build_review_presentation():
     p.font.color.rgb = SAGE_DEEP
     p.space_after = Pt(10)
     f_map = [
-        ("Poka-Yoke Form & Code Validators", "Error prevention at source (zero un-gradable quizzes)"),
-        ("RBAC + STU/TCH/ADM IDs + Admin Cloud Gate", "Strict accountability & access governance"),
+        ("Poka-Yoke Form & Code Validators", "Error prevention at source (stops broken MCQ publishing)"),
+        ("RBAC + STU/TCH/ADM IDs + Admin Cloud Gate", "Strict accountability & role-wise access governance"),
         ("Optional liveFrom / liveUntil Time Gate", "Time-window compliance & automatic timer capping"),
         ("Window Visibility / FocusOut Proctor + Focus Mode", "Continuous integrity monitoring & distraction control"),
-        ("Offline-First Firebase RTDB + SQLite Backups", "High reliability & cross-device fault tolerance"),
+        ("Attempt Ledger + Firebase RTDB + SQLite Backups", "Full transaction traceability & cross-device fault tolerance"),
     ]
     for feat, q_idea in f_map:
         pf = tfr5.add_paragraph()
@@ -789,68 +790,60 @@ def build_review_presentation():
         pq.font.color.rgb = CHARCOAL
 
     # =========================================================================
-    # SLIDE 6: Process Map, Embedded Controls & SIPOC Matrix
+    # SLIDE 6: Complete 12-Step End-to-End Assessment Workflow + SIPOC Matrix
     # =========================================================================
-    s6 = new_content_slide("Process Map, Embedded Controls & SIPOC Matrix", "REVIEW 1 · PROCESS ENGINEERING", 6)
+    s6 = new_content_slide("Complete 12-Step Assessment Process Flow & SIPOC Matrix", "REVIEW 1 · END-TO-END PROCESS COMPLETENESS", 6)
 
-    p_steps = ["1. Teacher", "2. Author/Schedule", "3. Code / QR / Group", "4. Candidate Scan", "5. Proctored Exam", "6. Grade & Sync"]
-    for i, step in enumerate(p_steps):
-        s_left = Inches(0.65 + i * 2.02)
-        box = s6.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, s_left, Inches(1.52), Inches(1.90), Inches(0.55))
-        box.adjustments[0] = 0.2
-        box.fill.solid()
-        box.fill.fore_color.rgb = SAGE_TEAL
-        box.line.fill.background()
-        p = box.text_frame.paragraphs[0]
-        p.text = step
-        p.font.name = FONT_BODY
-        p.font.size = Pt(9.5)
-        p.font.bold = True
-        p.font.color.rgb = WHITE_TXT
-        p.alignment = PP_ALIGN.CENTER
-
-    c_boxes = [
-        ("On Authoring & Schedule", "4 options + key required; optional liveFrom / liveUntil windows validated.", SLATE_BLUE),
-        ("On Code / QR Share", "Uppercase normalized QZ/GRP code; Student Scan QR decodes quiz & group URLs.", SAGE_TEAL),
-        ("On Exam Execution", "FocusOut / visibility tracking, Focus Mode, & countdown capped at liveUntil.", TERRACOTTA),
-        ("On Grade & Cloud Sync", "Atomic <25ms grading, breakdown modal, & Firebase RTDB 5-node sync.", OCHRE_GOLD),
+    row1_steps = [
+        ("1. Syllabus / Bank", SLATE_BLUE),
+        ("2. Quiz Authoring", SLATE_BLUE),
+        ("3. Poka-Yoke Check", SAGE_TEAL),
+        ("4. Schedule Window", SAGE_TEAL),
+        ("5. Code / QR / Group", OCHRE_GOLD),
+        ("6. Auth & ID Join", OCHRE_GOLD),
     ]
-    for i, (cn, cd, col) in enumerate(c_boxes):
-        c_left = Inches(0.65 + i * 3.05)
-        add_card(s6, c_left, Inches(2.26), Inches(2.88), Inches(1.58), stripe_color=col)
-        box = s6.shapes.add_textbox(c_left + Inches(0.14), Inches(2.42), Inches(2.60), Inches(1.30))
-        tf = box.text_frame
-        tf.word_wrap = True
-        p = tf.paragraphs[0]
-        p.text = cn
-        p.font.name = FONT_TITLE
-        p.font.size = Pt(10.5)
-        p.font.bold = True
-        p.font.color.rgb = col
-        p.space_after = Pt(4)
-        pd = tf.add_paragraph()
-        pd.text = cd
-        pd.font.name = FONT_BODY
-        pd.font.size = Pt(9.5)
-        pd.font.color.rgb = CHARCOAL
+    row2_steps = [
+        ("7. Proctored Exam", TERRACOTTA),
+        ("8. Autosave Cache", TERRACOTTA),
+        ("9. Atomic Grade", SAGE_TEAL),
+        ("10. Scorecard Review", SAGE_TEAL),
+        ("11. Appeal / Retake", SLATE_BLUE),
+        ("12. Ledger & Audit", SAGE_DEEP),
+    ]
+    for row_idx, steps_list in enumerate([row1_steps, row2_steps]):
+        y_pos = Inches(1.50 + row_idx * 0.72)
+        for i, (step_lbl, col) in enumerate(steps_list):
+            s_left = Inches(0.65 + i * 2.02)
+            box = s6.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, s_left, y_pos, Inches(1.90), Inches(0.56))
+            box.adjustments[0] = 0.2
+            box.fill.solid()
+            box.fill.fore_color.rgb = col
+            box.line.fill.background()
+            p = box.text_frame.paragraphs[0]
+            p.text = step_lbl
+            p.font.name = FONT_BODY
+            p.font.size = Pt(9.5)
+            p.font.bold = True
+            p.font.color.rgb = WHITE_TXT
+            p.alignment = PP_ALIGN.CENTER
 
-    add_card(s6, Inches(0.65), Inches(4.02), Inches(12.03), Inches(2.95), stripe_color=SAGE_TEAL)
-    bs = s6.shapes.add_textbox(Inches(0.88), Inches(4.18), Inches(11.55), Inches(2.65))
+    add_card(s6, Inches(0.65), Inches(3.04), Inches(12.03), Inches(3.92), stripe_color=SAGE_TEAL)
+    bs = s6.shapes.add_textbox(Inches(0.88), Inches(3.20), Inches(11.55), Inches(3.62))
     tfs = bs.text_frame
     tfs.word_wrap = True
     p = tfs.paragraphs[0]
-    p.text = "SIPOC MODEL OF THE ASSESSMENT PROCESS"
+    p.text = "SIPOC MODEL MAPPED TO THE COMPLETE 12-STEP PROCESS"
     p.font.name = FONT_TITLE
     p.font.size = Pt(11.5)
     p.font.bold = True
     p.font.color.rgb = SAGE_DEEP
     p.space_after = Pt(6)
     sipoc_text = [
-        ("Suppliers (S):", "Faculty / Teachers, AI Syllabus Synthesizer, Classroom Coordinators, Firebase RTDB / SQLite."),
-        ("Inputs (I):", "Topic prompts, MCQs + answer keys, optional Go-Live/End-At timestamps, unique STU/TCH IDs, Join/Group QRs."),
-        ("Process (P):", "Validate Input -> Publish Code/QR or Group Quiz -> Enforce Schedule -> Monitor Focus -> Grade (<25ms) -> Sync."),
-        ("Outputs (O):", "Instant Scorecards, Question-Breakdown Gradebooks, Group Poll Tallies, Proctor Audit Logs, CSVs & Backups."),
-        ("Customers (C):", "Students (instant mobile/desktop results), Faculty (zero manual grading), Admins & TQM QA Reviewers."),
+        ("Suppliers (S):", "Faculty / Subject Experts, AI Syllabus Synthesizer, Classroom Coordinators, Firebase RTDB / SQLite."),
+        ("Inputs (I):", "Course topics, 4-option MCQs & keys, optional liveFrom/liveUntil timestamps, unique STU/TCH/ADM IDs, Join/Group QRs."),
+        ("Process (P):", "Author -> Validate -> Schedule -> Distribute -> Join via Code/QR -> Proctored Attempt -> Autosave -> Grade -> Audit."),
+        ("Outputs (O):", "Attempt Ledger entries, Instant Scorecards, Question-Breakdown Gradebooks, Group Polls, Audit Logs, CSVs & Backups."),
+        ("Customers (C):", "Students (instant mobile/desktop results), Faculty (gradebook breakdowns), Exam Proctors, Batch Coordinators & Admins."),
     ]
     for lbl, desc in sipoc_text:
         ps = tfs.add_paragraph()
@@ -858,73 +851,130 @@ def build_review_presentation():
         ps.font.name = FONT_BODY
         ps.font.size = Pt(10)
         ps.font.color.rgb = CHARCOAL
-        ps.space_before = Pt(3)
+        ps.space_before = Pt(5)
 
     # =========================================================================
-    # SLIDE 7: Scope, Unique Member IDs & RBAC
+    # SLIDE 7: Role-Wise Process Flows & RBAC (All 5 Roles)
     # =========================================================================
-    s7 = new_content_slide("Scope, Unique Member IDs & Role-Based Access Control (RBAC)", "REVIEW 1 · GOVERNANCE & SECURITY BOUNDARIES", 7)
+    s7 = new_content_slide("Role-Wise Process Flows & Access Governance (All 5 Roles)", "REVIEW 1 · WHO DOES WHAT END-TO-END", 7)
 
     roles = [
-        ("STUDENT / CANDIDATE", "ID Format: STU-XXXX · Candidate Arena", [
-            "Join quizzes via 6-char code or Camera/Image Scan QR",
-            "Join Classroom Groups (GRP-XXXX) for notices, chat & polls",
-            "Enforced schedule windows (Upcoming / Live / Ended) & timer cap",
-            "Focus Mode & Active Anti-Cheat tab/window blur detection",
-            "Restricted: Examiner Studio, Admin & Cloud Settings hidden"
+        ("1. STUDENT (STU-XXXX)", "Process Flow: Auth -> Join -> Exam -> Ledger", [
+            "Start: Sign in -> Receive unique STU-XXXX ID",
+            "Join: Enter QZ-XXXX, click 'Scan QR' or join GRP-XXXX",
+            "Execute: Verify 'Live Now' -> Enable Focus Mode -> Answer MCQs (auto-cached)",
+            "Output: Atomic submit -> Instant Scorecard, Explanations & Leaderboard history",
+            "Guard: Cannot open Examiner Studio, Admin or Cloud Settings"
         ], SLATE_BLUE),
-        ("FACULTY / EXAMINER", "ID Format: TCH-XXXX · Examiner Studio", [
-            "Create/Edit/Delete quizzes manually or with AI Generator",
-            "Set optional Go-Live (liveFrom) & End-At (liveUntil) schedules",
-            "Create Classroom Groups, Group QRs & in-chat quick quizzes",
-            "Gradebook: Marks, Attempted, Wrong & Question Breakdown",
-            "Clean Studio UI: Admin Console & Cloud Settings restricted"
+        ("2. FACULTY / TEACHER (TCH-XXXX)", "Process Flow: Author -> Schedule -> Publish -> Review", [
+            "Start: Sign in -> Receive TCH-XXXX ID -> Open Studio",
+            "Create: Manual MCQ or AI Generator -> Pass Poka-Yoke check -> Set optional liveFrom/liveUntil",
+            "Publish: Share Join Code/QR or launch directly in Group chat",
+            "Output: Inspect Gradebook (Marks, Attempted, Question Breakdown), Flag Review & Export CSV",
+            "Guard: Admin Governance & Cloud Sync Settings restricted"
         ], SAGE_TEAL),
-        ("ADMINISTRATOR", "ID Format: ADM-XXXX · Platform Control Center", [
-            "Exclusive access to Firebase Cloud Settings & Sync Now controls",
-            "Global KPIs (users, active quizzes, avg score, proctor flags)",
-            "Filterable User Governance roster & candidate drill-down modal",
-            "One-click RFC-4180 CSV exports for rosters & audit trails",
-            "SQLite database health checks & timestamped DB backups"
+        ("3. ADMINISTRATOR (ADM-XXXX)", "Process Flow: Govern -> Sync -> Audit -> Backup", [
+            "Start: Sign in -> Receive ADM-XXXX ID -> Open Admin Console",
+            "Govern: Search/filter user roster; review candidate scorecards",
+            "Sync: Exclusive access to Firebase Cloud Settings & Sync Now",
+            "Output: Audit Trail verification, RFC-4180 CSV exports, & SQLite snapshots in backups/",
+            "Guard: System-wide write/audit accountability logged"
         ], TERRACOTTA),
     ]
     for i, (rname, portal, perms, col) in enumerate(roles):
         c_left = Inches(0.65 + i * 4.07)
-        add_card(s7, c_left, Inches(1.52), Inches(3.88), Inches(5.45), stripe_color=col)
-        box = s7.shapes.add_textbox(c_left + Inches(0.2), Inches(1.72), Inches(3.48), Inches(5.05))
+        add_card(s7, c_left, Inches(1.52), Inches(3.88), Inches(4.32), stripe_color=col)
+        box = s7.shapes.add_textbox(c_left + Inches(0.18), Inches(1.68), Inches(3.52), Inches(4.02))
         tf = box.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
         p.text = rname
         p.font.name = FONT_TITLE
-        p.font.size = Pt(13)
+        p.font.size = Pt(12)
         p.font.bold = True
         p.font.color.rgb = col
         ps = tf.add_paragraph()
         ps.text = portal
         ps.font.name = FONT_BODY
-        ps.font.size = Pt(10)
+        ps.font.size = Pt(9.2)
         ps.font.bold = True
         ps.font.color.rgb = CHARCOAL
-        ps.space_after = Pt(10)
+        ps.space_after = Pt(6)
         for perm in perms:
             pp = tf.add_paragraph()
             pp.text = f"• {perm}"
             pp.font.name = FONT_BODY
-            pp.font.size = Pt(10)
+            pp.font.size = Pt(9.2)
             pp.font.color.rgb = MUTED_INK
-            pp.space_before = Pt(6)
+            pp.space_before = Pt(4)
+
+    # Bottom dual cards: Batch Coordinator & Exam Proctor flows
+    sub_roles = [
+        ("4. BATCH / GROUP COORDINATOR FLOW", "Create GRP-XXXX Group -> Share Group QR Invite -> Post Pinned Notices & Polls -> Coordinate Batch Schedules.", OCHRE_GOLD),
+        ("5. EXAM PROCTOR / INVIGILATOR FLOW", "Verify Timed Window (Upcoming/Live/Ended) -> Monitor FocusOut / Visibility Logs -> Review Violation Flags (≥3) in Gradebook.", OLIVE_GREEN),
+    ]
+    for i, (stitle, sflow, col) in enumerate(sub_roles):
+        c_left = Inches(0.65 + i * 6.08)
+        add_card(s7, c_left, Inches(6.00), Inches(5.95), Inches(1.00), stripe_color=col)
+        box = s7.shapes.add_textbox(c_left + Inches(0.18), Inches(6.14), Inches(5.60), Inches(0.75))
+        tf = box.text_frame
+        tf.word_wrap = True
+        p = tf.paragraphs[0]
+        p.text = stitle
+        p.font.name = FONT_TITLE
+        p.font.size = Pt(10.5)
+        p.font.bold = True
+        p.font.color.rgb = col
+        pf = tf.add_paragraph()
+        pf.text = sflow
+        pf.font.name = FONT_BODY
+        pf.font.size = Pt(9.3)
+        pf.font.color.rgb = CHARCOAL
+        pf.space_before = Pt(3)
 
     # =========================================================================
-    # SLIDE 8: SRS & Measurable CTQ Requirements
+    # SLIDE 8 (NEW): Stakeholder Layman Requirements -> Formal SRS Traceability Matrix
     # =========================================================================
-    s8 = new_content_slide("Software Requirements Specification (IEEE 830) & CTQ Metrics", "REVIEW 1 · MEASURABLE TARGETS", 8)
+    s8 = new_content_slide("Stakeholder Layman Requirements → Formal SRS Traceability Matrix", "REVIEW 1 · CONNECTING VOICE OF STAKEHOLDERS TO SRS", 8)
 
-    add_card(s8, Inches(0.65), Inches(1.52), Inches(5.8), Inches(5.45), stripe_color=SLATE_BLUE)
-    bl8 = s8.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.35), Inches(5.05))
-    tfl8 = bl8.text_frame
-    tfl8.word_wrap = True
-    p = tfl8.paragraphs[0]
+    trace_rows = [
+        ("Stakeholder", "Layman Requirement (Plain Words)", "SRS ID", "Measurable Quality Target", "Module"),
+        ("Students", "\"Don't lose my answers if Wi-Fi drops mid-quiz.\"", "NFR-01", "Target: 0 lost answers via local cache + RTDB flush", "M6, M8"),
+        ("Students", "\"Let me join quizzes fast on my mobile phone.\"", "FR-04", "Target: <5s join via QZ code / Scan QR; 0px overflow at 360px", "M4"),
+        ("Faculty", "\"Stop me from accidentally saving incomplete MCQs.\"", "FR-02", "Target: Hard-block save if <4 options or no key selected", "M2"),
+        ("Faculty", "\"Let me set optional open and close exam times.\"", "FR-03", "Target: Enforce liveFrom/liveUntil badges & timer cap", "M3"),
+        ("Faculty", "\"Show instant scores & which questions students missed.\"", "NFR-02", "Target: Grade turnaround <250ms + Q&A breakdown CSV", "M6, M9"),
+        ("Proctors", "\"Flag students who switch tabs during the test.\"", "FR-05", "Target: Record focus/visibility events w/ count & timestamp", "M5"),
+        ("Coordinators", "\"Keep students & teachers organized with IDs and groups.\"", "FR-07", "Target: Auto STU/TCH/ADM IDs + GRP-XXXX class channels", "M1, M7"),
+        ("Admins", "\"Prevent unauthorized cloud edits & track changes.\"", "NFR-04", "Target: Admin-only Cloud Settings + audit log & daily backups", "M8, M9"),
+    ]
+    t8_shape = s8.shapes.add_table(len(trace_rows), 5, Inches(0.65), Inches(1.52), Inches(12.03), Inches(5.45))
+    t8 = t8_shape.table
+    for ci, w in enumerate([1.35, 4.10, 0.90, 4.58, 1.10]):
+        t8.columns[ci].width = Inches(w)
+    for r_i, row_vals in enumerate(trace_rows):
+        is_hdr = (r_i == 0)
+        for c_i, val in enumerate(row_vals):
+            bg = SAGE_TEAL if is_hdr else (CARD_BG if r_i % 2 == 1 else SAND_ALT)
+            fg = WHITE_TXT if is_hdr else (SAGE_DEEP if c_i == 2 else (TERRA_DEEP if c_i == 4 else CHARCOAL))
+            style_table_cell(
+                t8.cell(r_i, c_i), val,
+                font_size=9.2 if not is_hdr else 9.8,
+                bold=is_hdr or (c_i in (0, 2, 4)),
+                color=fg, bg_color=bg,
+                align=PP_ALIGN.CENTER if c_i in (2, 4) else PP_ALIGN.LEFT,
+            )
+
+    # =========================================================================
+    # SLIDE 9: SRS & Quality Targets vs Observed Test Evidence
+    # =========================================================================
+    s9 = new_content_slide("SRS Compliance & Quality Targets vs. Observed Verification Evidence", "REVIEW 1 · MEASURABLE TARGETS & EVIDENCE", 9)
+
+    add_card(s9, Inches(0.65), Inches(1.52), Inches(5.8), Inches(5.45), stripe_color=SLATE_BLUE)
+    bl9 = s9.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.35), Inches(5.05))
+    tfl9 = bl9.text_frame
+    tfl9.word_wrap = True
+    p = tfl9.paragraphs[0]
     p.text = "FORMAL SRS SPECIFICATION (IEEE 830)"
     p.font.name = FONT_TITLE
     p.font.size = Pt(12)
@@ -935,63 +985,63 @@ def build_review_presentation():
         ("Standards Traceability", "Documented in docs/SRS.md & docs/SRS_Document.md."),
         ("System Boundaries", "Covers Web PWA (GitHub Pages), FastAPI Server & Desktop GUI."),
         ("Cloud Persistence Layer", "Offline-first Firebase RTDB sync across 5 core data collections."),
-        ("Poka-Yoke Input Guards", "Pydantic v2 + UI validators block malformed questions & blank logins."),
-        ("Automated Quality Gate", "7/7 core pytest integration checks + E2E live browser tests passing."),
+        ("Poka-Yoke Input Guards", "Pydantic v2 + UI validators reject malformed questions & blank logins."),
+        ("Evidence Policy", "Every claim below separates Quality Target from Observed Test Run (no unverified absolutes)."),
     ]
     for st, sd in srs_bullets:
-        pt = tfl8.add_paragraph()
+        pt = tfl9.add_paragraph()
         pt.text = f"• {st}:"
         pt.font.name = FONT_BODY
         pt.font.bold = True
         pt.font.size = Pt(10.5)
         pt.font.color.rgb = CHARCOAL
         pt.space_before = Pt(6)
-        pd = tfl8.add_paragraph()
+        pd = tfl9.add_paragraph()
         pd.text = f"  {sd}"
         pd.font.name = FONT_BODY
-        pd.font.size = Pt(10)
+        pd.font.size = Pt(9.8)
         pd.font.color.rgb = MUTED_INK
 
-    add_card(s8, Inches(6.7), Inches(1.52), Inches(5.98), Inches(5.45), stripe_color=SAGE_TEAL)
-    br8 = s8.shapes.add_textbox(Inches(6.92), Inches(1.72), Inches(5.55), Inches(5.05))
-    tfr8 = br8.text_frame
-    tfr8.word_wrap = True
-    p = tfr8.paragraphs[0]
-    p.text = "CRITICAL-TO-QUALITY (CTQ) TARGETS vs ACHIEVED"
+    add_card(s9, Inches(6.7), Inches(1.52), Inches(5.98), Inches(5.45), stripe_color=SAGE_TEAL)
+    br9 = s9.shapes.add_textbox(Inches(6.92), Inches(1.72), Inches(5.55), Inches(5.05))
+    tfr9 = br9.text_frame
+    tfr9.word_wrap = True
+    p = tfr9.paragraphs[0]
+    p.text = "QUALITY TARGETS VS. OBSERVED VERIFICATION"
     p.font.name = FONT_TITLE
     p.font.size = Pt(12)
     p.font.bold = True
     p.font.color.rgb = SAGE_DEEP
     p.space_after = Pt(8)
     viva_nums = [
-        ("Zero Lost Submissions", "Target: 0 lost  ->  Achieved: 0 (Local cache + RTDB/SQLite)"),
-        ("Auto-Grading Latency", "Target: < 250 ms  ->  Achieved: 15–35 ms O(1) lookup"),
-        ("Cloud Sync Latency", "Target: < 1000 ms  ->  Achieved: ~390 ms Firebase RTDB"),
-        ("Mobile Layout Integrity", "Target: 0 overflow at 360px  ->  Achieved: 0 px horizontal overflow"),
-        ("Proctor Event Capture", "Target: 100% tab switches  ->  Achieved: 100% logged per attempt"),
-        ("FMEA Post-Mitigation", "Target: All RPN < 50  ->  Achieved: Max 48, Avg 19.4 (-88.6%)"),
+        ("Submission Durability", "Target: 0 lost submissions  |  Observed: 0 lost in 7 pytest & E2E runs"),
+        ("Auto-Grading Turnaround", "Target: < 250 ms  |  Observed: 15–35 ms O(1) scoring in unit tests"),
+        ("Key-Match Scoring", "Target: Accurate key grading  |  Observed: 7/7 tests passed"),
+        ("Firebase RTDB Sync", "Target: < 1000 ms sync  |  Observed: ~390 ms PUT/GET round-trip"),
+        ("Mobile Layout Fit", "Target: 0 overflow at 360px  |  Observed: 0px overflow at 360×800 & 390×844"),
+        ("FMEA Risk Target", "Target: All RPN < 50  |  Observed: 14/14 modes < 50 (Max 48, Avg 19.4)"),
     ]
     for need, num in viva_nums:
-        pn = tfr8.add_paragraph()
+        pn = tfr9.add_paragraph()
         pn.text = f"✔ {need}:"
         pn.font.name = FONT_BODY
         pn.font.bold = True
-        pn.font.size = Pt(10.5)
+        pn.font.size = Pt(10.3)
         pn.font.color.rgb = OCHRE_DEEP
         pn.space_before = Pt(5)
-        pnd = tfr8.add_paragraph()
+        pnd = tfr9.add_paragraph()
         pnd.text = f"   {num}"
         pnd.font.name = FONT_BODY
-        pnd.font.size = Pt(9.5)
+        pnd.font.size = Pt(9.3)
         pnd.font.color.rgb = CHARCOAL
 
     # =========================================================================
-    # SLIDE 9: Dual-Platform Modular Architecture & Cloud Sync
+    # SLIDE 10: Dual-Platform Modular Architecture
     # =========================================================================
-    s9 = new_content_slide("Dual-Platform Modular Architecture (Web PWA + Desktop 1:1 Parity)", "REVIEW 2 · SYSTEM DESIGN & CLOUD SYNC", 9)
+    s10 = new_content_slide("Dual-Platform Modular Architecture (Web PWA + Desktop 1:1 Parity)", "REVIEW 2 · SYSTEM DESIGN & CLOUD SYNC", 10)
 
-    add_card(s9, Inches(0.65), Inches(1.52), Inches(12.03), Inches(1.05), stripe_color=TERRACOTTA)
-    bgold = s9.shapes.add_textbox(Inches(0.88), Inches(1.66), Inches(11.55), Inches(0.80))
+    add_card(s10, Inches(0.65), Inches(1.52), Inches(12.03), Inches(1.05), stripe_color=TERRACOTTA)
+    bgold = s10.shapes.add_textbox(Inches(0.88), Inches(1.66), Inches(11.55), Inches(0.80))
     tfg = bgold.text_frame
     p = tfg.paragraphs[0]
     p.text = "ARCHITECTURAL RULE: Strict separation of Presentation, Service Logic, and Persistence (UI -> Service -> Local DB / Firebase RTDB)"
@@ -1029,13 +1079,13 @@ def build_review_presentation():
             "docs/House_of_Quality_HOQ.xlsx (Review 3 & 4)",
             "sqc_charts/: Pareto 80/20 & Fishbone PNGs",
             "backups/: Timestamped SQLite DB snapshots",
-            "test_quiz_system.py: 7 automated integration checks"
+            "test_quiz_system.py + test_desktop_auth.py (7/7)"
         ]),
     ]
     for i, (title, col, items) in enumerate(f_cols):
         c_left = Inches(0.65 + i * 4.07)
-        add_card(s9, c_left, Inches(2.78), Inches(3.88), Inches(4.19), stripe_color=col)
-        box = s9.shapes.add_textbox(c_left + Inches(0.18), Inches(2.98), Inches(3.52), Inches(3.8))
+        add_card(s10, c_left, Inches(2.78), Inches(3.88), Inches(4.19), stripe_color=col)
+        box = s10.shapes.add_textbox(c_left + Inches(0.18), Inches(2.98), Inches(3.52), Inches(3.8))
         tf = box.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
@@ -1054,28 +1104,25 @@ def build_review_presentation():
             pi.space_before = Pt(5)
 
     # =========================================================================
-    # SLIDE 10: Nine Core System Modules (M1–M9)
+    # SLIDE 11 (UPGRADED): Prioritized 5 Core Modules (P0) + Supporting Modules (P1)
     # =========================================================================
-    s10 = new_content_slide("Nine Core Functional Modules (Mapped 1:1 to FMEA & Stakeholders)", "REVIEW 2 · COMPLETE SYSTEM CAPABILITIES (v4.13)", 10)
+    s11 = new_content_slide("Prioritized 5 Core Modules (P0) & Supporting Extensions (P1)", "REVIEW 1 & 2 · MODULAR PRIORITIZATION (M1–M9)", 11)
 
-    modules_s10 = [
-        ("M1: Identity & Auth", "Student/Faculty/Admin login, RBAC tabs, & unique STU/TCH/ADM-XXXX IDs.", SLATE_BLUE),
-        ("M2: Examiner Studio & AI", "Manual MCQ authoring, AI topic synthesis, & Poka-Yoke validation.", SAGE_TEAL),
-        ("M3: Timed Quiz Scheduling", "Optional liveFrom / liveUntil windows with Upcoming/Live/Ended badges.", OCHRE_GOLD),
-        ("M4: Student Arena & Scan QR", "Quiz search, 6-char Join Code & Camera/Image/Link QR Scanner.", SLATE_BLUE),
-        ("M5: Anti-Cheat Proctoring", "FocusOut & visibilitychange listeners plus distraction-free Focus Mode.", TERRACOTTA),
-        ("M6: Auto-Grading & Breakdown", "Sub-25ms scoring, Confirm modal fix & Question-by-Question review.", OLIVE_GREEN),
-        ("M7: Classroom Groups & Chat", "GRP-XXXX invite codes, Group QR, pinned notices, live polls & quizzes.", SLATE_BLUE),
-        ("M8: Firebase Cloud Sync", "Bidirectional RTDB sync across 5 nodes; settings restricted to Admin.", SAGE_TEAL),
-        ("M9: Admin & DB Persistence", "Global KPIs, user roster governance, CSV exports & backups/ snapshots.", OCHRE_GOLD),
+    p0_mods = [
+        ("CORE 1 [P0]: Identity & RBAC (M1)", "Role-based Auth & auto STU/TCH/ADM-XXXX IDs isolating Student, Faculty & Admin scopes.", SLATE_BLUE),
+        ("CORE 2 [P0]: Quiz Studio & Schedule (M2+M3)", "Manual MCQ authoring, Poka-Yoke input checks, Join Code & optional liveFrom/liveUntil windows.", SAGE_TEAL),
+        ("CORE 3 [P0]: Candidate Arena & Proctor (M4+M5)", "Search quizzes, Scan QR (Camera/Image/Link), timed exam execution & FocusOut violation logs.", TERRACOTTA),
+        ("CORE 4 [P0]: Auto-Grade & Attempt Ledger (M6)", "Sub-25ms O(1) scoring, Confirm modal fix, Attempt Ledger state & Question Breakdown review.", OLIVE_GREEN),
+        ("CORE 5 [P0]: Admin Governance & Sync (M8+M9)", "Bidirectional Firebase RTDB sync, Admin-only Cloud Settings, Forensic Audit CSVs & DB backups.", OCHRE_GOLD),
+        ("SUPPORTING [P1]: Collaboration & UX (M7+AI)", "Optional classroom Groups (GRP-XXXX), live chat/polls, AI Topic Wizard & Focus Mode UI.", SLATE_BLUE),
     ]
-    for i, (mtitle, mdesc, col) in enumerate(modules_s10):
+    for i, (mtitle, mdesc, col) in enumerate(p0_mods):
         row = i // 3
         col_idx = i % 3
         c_left = Inches(0.65 + col_idx * 4.07)
-        c_top = Inches(1.52 + row * 1.85)
-        add_card(s10, c_left, c_top, Inches(3.88), Inches(1.68), stripe_color=col)
-        box = s10.shapes.add_textbox(c_left + Inches(0.16), c_top + Inches(0.16), Inches(3.55), Inches(1.38))
+        c_top = Inches(1.52 + row * 2.78)
+        add_card(s11, c_left, c_top, Inches(3.88), Inches(2.58), stripe_color=col)
+        box = s11.shapes.add_textbox(c_left + Inches(0.18), c_top + Inches(0.18), Inches(3.52), Inches(2.22))
         tf = box.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
@@ -1084,19 +1131,20 @@ def build_review_presentation():
         p.font.size = Pt(11.5)
         p.font.bold = True
         p.font.color.rgb = col
-        p.space_after = Pt(5)
+        p.space_after = Pt(8)
         pd = tf.add_paragraph()
         pd.text = mdesc
         pd.font.name = FONT_BODY
-        pd.font.size = Pt(10)
-        pd.font.color.rgb = MUTED_INK
+        pd.font.size = Pt(10.2)
+        pd.font.color.rgb = CHARCOAL
+        pd.line_spacing = 1.25
 
     # =========================================================================
-    # SLIDE 11: Hybrid Database Schema, Firebase RTDB & CRUD Alignment
+    # SLIDE 12: Hybrid Database Schema, Firebase RTDB & CRUD Alignment
     # =========================================================================
-    s11 = new_content_slide("Hybrid Database Schema, Firebase RTDB & CRUD Alignment", "REVIEW 2 · DATA ENGINEERING & ATOMICITY", 11)
+    s12 = new_content_slide("Hybrid Database Schema, Firebase RTDB & CRUD Alignment", "REVIEW 2 · DATA ENGINEERING & ATOMICITY", 12)
 
-    cruds_s11 = [
+    cruds_s12 = [
         ("USERS & MEMBER IDS (users)", SLATE_BLUE, [
             "CREATE: Register with auto STU/TCH/ADM-XXXX ID & role",
             "READ: Auth verify + Admin filterable user governance roster",
@@ -1109,26 +1157,26 @@ def build_review_presentation():
             "UPDATE: Edit questions, timer, passing %, or schedule window",
             "DELETE: Clean quiz deletion across local cache, SQLite & RTDB"
         ]),
-        ("ATTEMPTS & PROCTORING (attempts)", OCHRE_GOLD, [
+        ("ATTEMPT LEDGER & PROCTORING (attempts)", OCHRE_GOLD, [
             "CREATE: Atomic <25ms submit saving score, attempted & answers_json",
             "READ: Teacher Gradebook Breakdown modal & Leaderboard History",
             "UPDATE: Real-time exam progress autosave prevents mid-test loss",
             "DELETE: Controlled admin cleanup & audit trail retention"
         ]),
-        ("GROUPS CHAT & BACKUPS (groups / audit)", TERRACOTTA, [
+        ("GROUPS CHAT & AUDIT/BACKUPS (groups / audit)", TERRACOTTA, [
             "CREATE: GRP-XXXX groups, live chat, polls, backups/ snapshots",
-            "READ: Group QR join, pinned notices, RFC-4180 CSV exports",
+            "READ: Group QR join, pinned notices, RFC-4180 Audit CSV exports",
             "UPDATE: Bidirectional RTDB merge across group_messages node",
             "DELETE: Clean Admin-only Cloud sync reset & rolling backups"
         ]),
     ]
-    for i, (title, col, ops) in enumerate(cruds_s11):
+    for i, (title, col, ops) in enumerate(cruds_s12):
         row = i // 2
         col_idx = i % 2
         c_left = Inches(0.65 + col_idx * 6.08)
         c_top = Inches(1.52 + row * 2.80)
-        add_card(s11, c_left, c_top, Inches(5.95), Inches(2.60), stripe_color=col)
-        box = s11.shapes.add_textbox(c_left + Inches(0.2), c_top + Inches(0.18), Inches(5.55), Inches(2.25))
+        add_card(s12, c_left, c_top, Inches(5.95), Inches(2.60), stripe_color=col)
+        box = s12.shapes.add_textbox(c_left + Inches(0.2), c_top + Inches(0.18), Inches(5.55), Inches(2.25))
         tf = box.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
@@ -1147,23 +1195,130 @@ def build_review_presentation():
             po.space_before = Pt(3)
 
     # =========================================================================
-    # SLIDE 12: End-to-End System Workflow
+    # SLIDE 13 (NEW): Attempt & Score Ledger Equations + Trigger Logic
     # =========================================================================
-    s12 = new_content_slide("End-to-End System Workflow (How a Submission Click Travels)", "REVIEW 2 · EXECUTION PIPELINE", 12)
+    s13 = new_content_slide("Attempt & Score Ledger Logic + Operational Trigger Rules", "REVIEW 2 · QUANTITATIVE LEDGER & PROCESS AUTOMATION", 13)
+
+    add_card(s13, Inches(0.65), Inches(1.52), Inches(5.8), Inches(5.45), stripe_color=SAGE_TEAL)
+    b13l = s13.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.35), Inches(5.05))
+    tf13l = b13l.text_frame
+    tf13l.word_wrap = True
+    p = tf13l.paragraphs[0]
+    p.text = "ATTEMPT, SCORE & INTEGRITY LEDGER EQUATIONS"
+    p.font.name = FONT_TITLE
+    p.font.size = Pt(11.5)
+    p.font.bold = True
+    p.font.color.rgb = SAGE_DEEP
+    p.space_after = Pt(8)
+    ledger_eqs = [
+        ("1. Attempt Accounting Ledger", "Total Attempts = Completed (Passed + Failed) + Auto-Submitted (Timeout) + In-Progress (Autosaved) + Flagged (Proctor Review)"),
+        ("2. Question Breakdown Identity", "Total Questions = Correct + Wrong + Skipped   (all 4 counts reconciled in Gradebook & CSV)"),
+        ("3. Score & Pass Computation", "Score % = (Correct / Total Questions) × 100\nPass Flag = 1 if Score % ≥ Quiz Passing Threshold else 0"),
+        ("4. Integrity Risk Index", "Violation Score = Window Blur Events + Tab Switches\nStatus = Clean (0) | Warned (1–2) | Flagged for Faculty (≥3)"),
+    ]
+    for lt, ld in ledger_eqs:
+        pl = tf13l.add_paragraph()
+        pl.text = f"▪ {lt}:"
+        pl.font.name = FONT_BODY
+        pl.font.bold = True
+        pl.font.size = Pt(10.5)
+        pl.font.color.rgb = SLATE_BLUE
+        pl.space_before = Pt(6)
+        pld = tf13l.add_paragraph()
+        pld.text = f"   {ld}"
+        pld.font.name = FONT_BODY
+        pld.font.size = Pt(9.5)
+        pld.font.color.rgb = CHARCOAL
+
+    add_card(s13, Inches(6.7), Inches(1.52), Inches(5.98), Inches(5.45), stripe_color=TERRACOTTA)
+    b13r = s13.shapes.add_textbox(Inches(6.92), Inches(1.72), Inches(5.55), Inches(5.05))
+    tf13r = b13r.text_frame
+    tf13r.word_wrap = True
+    p = tf13r.paragraphs[0]
+    p.text = "OPERATIONAL CONTROL & TRIGGER LOGIC"
+    p.font.name = FONT_TITLE
+    p.font.size = Pt(11.5)
+    p.font.bold = True
+    p.font.color.rgb = TERRA_DEEP
+    p.space_after = Pt(8)
+    triggers = [
+        ("Schedule & Timer Cap Formula", "Effective Timer = min(Duration × 60s, liveUntil − CurrentTime)\nState Gate: Now < liveFrom (Upcoming) -> Live -> Now ≥ liveUntil (Ended / Auto-Submit)"),
+        ("Proctor Escalation Pipeline", "visibilitychange / FocusOut -> +1 Counter -> Immediate Warning Banner -> Persist to Attempt -> Flag Faculty Gradebook"),
+        ("Just-in-Time Autosave & Cloud Sync", "Answer Select -> Local Cache Commit -> On Submit: Atomic SQLite/Local Write -> Push Firebase RTDB -> Scheduled Backup in backups/"),
+        ("Retake / Grade Adjustment Loop", "Flagged or Contested Attempt -> Faculty Question Breakdown Review -> Recorded Adjustment / Retake in Audit Log"),
+    ]
+    for tt, td in triggers:
+        pt = tf13r.add_paragraph()
+        pt.text = f"▶ {tt}:"
+        pt.font.name = FONT_BODY
+        pt.font.bold = True
+        pt.font.size = Pt(10.5)
+        pt.font.color.rgb = OCHRE_DEEP
+        pt.space_before = Pt(6)
+        ptd = tf13r.add_paragraph()
+        ptd.text = f"   {td}"
+        ptd.font.name = FONT_BODY
+        ptd.font.size = Pt(9.5)
+        ptd.font.color.rgb = CHARCOAL
+
+    # =========================================================================
+    # SLIDE 14 (NEW): Forensic Audit Log Schema & Sample Transaction Trace
+    # =========================================================================
+    s14 = new_content_slide("Forensic Audit Log Schema & Transaction Traceability", "REVIEW 2 · USER · DATE/TIME · ACTION · OLD/NEW · REASON · TXN ID", 14)
+
+    audit_rows = [
+        ("Txn ID", "User & Role", "Date / Time", "Action", "Old Value", "New Value", "Reason / Trigger"),
+        ("TXN-901", "TCH-1001\n(Faculty)", "2026-12-10\n09:15:02", "CREATE_QUIZ", "null", "QZ-3942 (5 Qs,\nLiveNow)", "Published Data Structures assessment"),
+        ("TXN-902", "TCH-1001\n(Faculty)", "2026-12-10\n09:20:41", "UPDATE_SCHEDULE", "liveUntil: None", "liveUntil:\n11:00 UTC", "Added optional timed closing window"),
+        ("TXN-903", "STU-1001\n(Student)", "2026-12-10\n10:04:18", "PROCTOR_EVENT", "violations: 0", "violations: 1", "Window FocusOut / tab switch detected"),
+        ("TXN-904", "STU-1001\n(Student)", "2026-12-10\n10:12:05", "SUBMIT_ATTEMPT", "status:\nIN_PROGRESS", "score: 4/5 (80%),\nPASSED", "Candidate clicked Confirm & Submit"),
+        ("TXN-905", "TCH-1001\n(Faculty)", "2026-12-10\n10:30:11", "GRADE_REVIEW", "appeal: OPEN", "verified: 80%\n(1 flag noted)", "Gradebook Q&A Breakdown & flag audit"),
+        ("TXN-906", "ADM-1001\n(Admin)", "2026-12-10\n11:05:00", "CLOUD_BACKUP", "snap_09:00.db", "snap_11:05.db\n+ RTDB Sync", "Scheduled snapshot + Admin sync check"),
+    ]
+    t14_shape = s14.shapes.add_table(len(audit_rows), 7, Inches(0.65), Inches(1.52), Inches(12.03), Inches(4.55))
+    t14 = t14_shape.table
+    for ci, w in enumerate([1.00, 1.38, 1.38, 1.65, 1.55, 1.75, 3.32]):
+        t14.columns[ci].width = Inches(w)
+    for r_i, row_vals in enumerate(audit_rows):
+        is_hdr = (r_i == 0)
+        for c_i, val in enumerate(row_vals):
+            bg = SAGE_TEAL if is_hdr else (CARD_BG if r_i % 2 == 1 else SAND_ALT)
+            fg = WHITE_TXT if is_hdr else (SAGE_DEEP if c_i == 0 else (TERRA_DEEP if "PROCTOR" in val or "violations: 1" in val else CHARCOAL))
+            style_table_cell(
+                t14.cell(r_i, c_i), val,
+                font_size=8.8 if not is_hdr else 9.5,
+                bold=is_hdr or (c_i in (0, 3)),
+                color=fg, bg_color=bg,
+                align=PP_ALIGN.CENTER if c_i in (0, 2) else PP_ALIGN.LEFT,
+            )
+
+    add_card(s14, Inches(0.65), Inches(6.22), Inches(12.03), Inches(0.75), stripe_color=SLATE_BLUE)
+    b14n = s14.shapes.add_textbox(Inches(0.88), Inches(6.34), Inches(11.6), Inches(0.55))
+    p = b14n.text_frame.paragraphs[0]
+    p.text = "AUDIT COMPLIANCE: Every Attempt Ledger commit, schedule update, proctoring violation, grade review, and backup snapshot captures User ID, Timestamp, Old/New state, Reason & Txn ID."
+    p.font.name = FONT_BODY
+    p.font.size = Pt(10)
+    p.font.bold = True
+    p.font.color.rgb = CHARCOAL
+
+    # =========================================================================
+    # SLIDE 15: End-to-End Execution Pipeline
+    # =========================================================================
+    s15 = new_content_slide("End-to-End Execution Pipeline (How a Click Travels)", "REVIEW 2 · SYSTEM TRANSACTION TRACE", 15)
 
     click_steps = [
         ("1. SCREEN / QR", "Candidate joins via Scan QR or QZ-XXXX, checks schedule window (Live Now), & clicks Confirm & Submit.", SLATE_BLUE),
         ("2. FOCUS & PROCTOR", "proctor_service attaches exact focus-loss / visibilitychange violation count & Focus Mode session status.", TERRACOTTA),
         ("3. VALIDATION", "Poka-Yoke guard enforces submit lock (preventing double clicks) and validates candidate & quiz payload.", OCHRE_GOLD),
-        ("4. GRADING (<25ms)", "O(1) deterministic grading evaluates marks scored, attempted count, skipped items & per-question explanations.", SAGE_TEAL),
-        ("5. LOCAL PERSISTENCE", "Instant Confirm modal close; atomic commit writes attempt + answers_json to SQLite / localStorage.", OLIVE_GREEN),
-        ("6. CLOUD RTDB SYNC", "firebase_sync / firebase-config pushes attempt record to Asia-Southeast1 Firebase RTDB (~390ms).", SLATE_BLUE),
+        ("4. GRADING (<25ms)", "O(1) deterministic grading evaluates Correct, Wrong, Skipped, Passing flag & per-question explanations.", SAGE_TEAL),
+        ("5. LEDGER & AUDIT", "Instant Confirm modal close; atomic commit writes Attempt Ledger row + Forensic Audit Txn ID.", OLIVE_GREEN),
+        ("6. CLOUD RTDB SYNC", "firebase_sync / firebase-config pushes updated attempts & ledger state to Asia-Southeast1 Firebase RTDB (~390ms).", SLATE_BLUE),
         ("7. GRADEBOOK & SQC", "Teacher Breakdown modal, CSV exports, Pareto 80/20, Fishbone & FMEA telemetry update automatically.", SAGE_DEEP),
     ]
     for i, (lbl, desc, col) in enumerate(click_steps):
         top_pos = Inches(1.52 + i * 0.78)
-        add_card(s12, Inches(0.65), top_pos, Inches(2.55), Inches(0.66), stripe_color=col)
-        bl = s12.shapes.add_textbox(Inches(0.82), top_pos + Inches(0.16), Inches(2.25), Inches(0.36))
+        add_card(s15, Inches(0.65), top_pos, Inches(2.55), Inches(0.66), stripe_color=col)
+        bl = s15.shapes.add_textbox(Inches(0.82), top_pos + Inches(0.16), Inches(2.25), Inches(0.36))
         p = bl.text_frame.paragraphs[0]
         p.text = lbl
         p.font.name = FONT_TITLE
@@ -1171,8 +1326,8 @@ def build_review_presentation():
         p.font.bold = True
         p.font.color.rgb = col
 
-        add_card(s12, Inches(3.38), top_pos, Inches(9.30), Inches(0.66))
-        br = s12.shapes.add_textbox(Inches(3.58), top_pos + Inches(0.16), Inches(8.90), Inches(0.36))
+        add_card(s15, Inches(3.38), top_pos, Inches(9.30), Inches(0.66))
+        br = s15.shapes.add_textbox(Inches(3.58), top_pos + Inches(0.16), Inches(8.90), Inches(0.36))
         p = br.text_frame.paragraphs[0]
         p.text = desc
         p.font.name = FONT_BODY
@@ -1180,15 +1335,15 @@ def build_review_presentation():
         p.font.color.rgb = CHARCOAL
 
     # =========================================================================
-    # SLIDE 13: [REVIEW 3 & 4] Working GitHub Repository & Live Deployment
+    # SLIDE 16: Working GitHub Repository & Live Deployment Evidence
     # =========================================================================
-    s13 = new_content_slide("Working GitHub Repository, Live Website & Cloud Infrastructure", "REVIEW 3 & 4 · DELIVERABLE 1 (GITHUB & DEPLOYMENT PROOF)", 13)
+    s16 = new_content_slide("Working GitHub Repository, Live Website & Cloud Infrastructure", "REVIEW 3 & 4 · DELIVERABLE 1 (GITHUB & DEPLOYMENT PROOF)", 16)
 
-    add_card(s13, Inches(0.65), Inches(1.52), Inches(6.28), Inches(5.45), stripe_color=SLATE_BLUE)
-    b13l = s13.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.85), Inches(5.05))
-    tf13l = b13l.text_frame
-    tf13l.word_wrap = True
-    p = tf13l.paragraphs[0]
+    add_card(s16, Inches(0.65), Inches(1.52), Inches(6.28), Inches(5.45), stripe_color=SLATE_BLUE)
+    b16l = s16.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.85), Inches(5.05))
+    tf16l = b16l.text_frame
+    tf16l.word_wrap = True
+    p = tf16l.paragraphs[0]
     p.text = "LIVE PRODUCTION ENDPOINTS & REPOSITORY"
     p.font.name = FONT_TITLE
     p.font.size = Pt(12)
@@ -1203,24 +1358,24 @@ def build_review_presentation():
         ("Release Progression", "v4.8 Schedule -> v4.9 Firebase -> v4.10 QR Scan -> v4.11 Cleanup -> v4.12 Mobile & Focus -> v4.13 UI"),
     ]
     for et, ed in endpoints:
-        pe = tf13l.add_paragraph()
+        pe = tf16l.add_paragraph()
         pe.text = f"▸ {et}:"
         pe.font.name = FONT_BODY
         pe.font.bold = True
         pe.font.size = Pt(10.5)
         pe.font.color.rgb = OCHRE_DEEP
         pe.space_before = Pt(6)
-        ped = tf13l.add_paragraph()
+        ped = tf16l.add_paragraph()
         ped.text = f"   {ed}"
         ped.font.name = FONT_BODY
         ped.font.size = Pt(9.8)
         ped.font.color.rgb = CHARCOAL
 
-    add_card(s13, Inches(7.13), Inches(1.52), Inches(5.55), Inches(5.45), stripe_color=SAGE_TEAL)
-    b13r = s13.shapes.add_textbox(Inches(7.35), Inches(1.72), Inches(5.12), Inches(5.05))
-    tf13r = b13r.text_frame
-    tf13r.word_wrap = True
-    p = tf13r.paragraphs[0]
+    add_card(s16, Inches(7.13), Inches(1.52), Inches(5.55), Inches(5.45), stripe_color=SAGE_TEAL)
+    b16r = s16.shapes.add_textbox(Inches(7.35), Inches(1.72), Inches(5.12), Inches(5.05))
+    tf16r = b16r.text_frame
+    tf16r.word_wrap = True
+    p = tf16r.paragraphs[0]
     p.text = "VERIFIED ARTIFACTS IN REPOSITORY"
     p.font.name = FONT_TITLE
     p.font.size = Pt(12)
@@ -1228,7 +1383,7 @@ def build_review_presentation():
     p.font.color.rgb = SAGE_DEEP
     p.space_after = Pt(10)
     repo_files = [
-        ("Source & Tests", "server.py, desktop_app.py, firebase_sync.py, index.html, assets/js/*, test_quiz_system.py (7/7 passing)"),
+        ("Source & Tests", "server.py, desktop_app.py, firebase_sync.py, index.html, assets/js/*, test_quiz_system.py + test_desktop_auth.py (7/7)"),
         ("Stakeholder Excel Sheet", "docs/Stakeholder_Analysis.xlsx (Register + Power-Interest Chart)"),
         ("Module-Mapped FMEA Excel", "docs/FMEA_Risk_Analysis.xlsx (14 modes, S/O/D formulas, M1–M9 Chart)"),
         ("House of Quality Excel", "docs/House_of_Quality_HOQ.xlsx (10 WHATs × 8 HOWs, Roof, Benchmark)"),
@@ -1236,23 +1391,23 @@ def build_review_presentation():
         ("Browser E2E Verified", "Tested across Desktop 1280px, Mobile Chrome 360×800 & 390×844 (0 errors, 0 overflow)."),
     ]
     for rt, rd in repo_files:
-        pr = tf13r.add_paragraph()
+        pr = tf16r.add_paragraph()
         pr.text = f"✔ {rt}:"
         pr.font.name = FONT_BODY
         pr.font.bold = True
         pr.font.size = Pt(10.5)
         pr.font.color.rgb = CHARCOAL
         pr.space_before = Pt(5)
-        prd = tf13r.add_paragraph()
+        prd = tf16r.add_paragraph()
         prd.text = f"   {rd}"
         prd.font.name = FONT_BODY
         prd.font.size = Pt(9.5)
         prd.font.color.rgb = MUTED_INK
 
     # =========================================================================
-    # SLIDE 14: [REVIEW 3 & 4] Stakeholder Analysis & Power-Interest Matrix
+    # SLIDE 17: Stakeholder Analysis & Power-Interest Matrix
     # =========================================================================
-    s14 = new_content_slide("Stakeholder Analysis & Power-Interest Grid (10 Key Stakeholders)", "REVIEW 3 & 4 · DELIVERABLE 2 (docs/Stakeholder_Analysis.xlsx)", 14)
+    s17 = new_content_slide("Stakeholder Analysis & Power-Interest Grid (10 Key Stakeholders)", "REVIEW 3 & 4 · DELIVERABLE 2 (docs/Stakeholder_Analysis.xlsx)", 17)
 
     quad_data = [
         ("KEEP SATISFIED (2)\nHigh Power · Moderate Interest", "• SH-04 Academic HOD (P:5, I:3)\n• SH-06 IT & Cloud Ops (P:4, I:3)\nStrategy: Compliance KPIs & clean RTDB schemas.", OCHRE_GOLD),
@@ -1265,8 +1420,8 @@ def build_review_presentation():
         col_i = i % 2
         q_left = Inches(0.65 + col_i * 3.25)
         q_top = Inches(1.52 + row * 2.78)
-        add_card(s14, q_left, q_top, Inches(3.10), Inches(2.60), stripe_color=col)
-        box = s14.shapes.add_textbox(q_left + Inches(0.14), q_top + Inches(0.14), Inches(2.82), Inches(2.35))
+        add_card(s17, q_left, q_top, Inches(3.10), Inches(2.60), stripe_color=col)
+        box = s17.shapes.add_textbox(q_left + Inches(0.14), q_top + Inches(0.14), Inches(2.82), Inches(2.35))
         tf = box.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
@@ -1294,7 +1449,7 @@ def build_review_presentation():
         ("SH-07", "Exam Proctors", "12", "Real-time blur violation flags & schedules (M3,M5)"),
         ("SH-08", "Coordinators", "16", "STU/TCH IDs, GRP-XXXX QR, polls (M1,M3,M7)"),
     ]
-    tbl_shape = s14.shapes.add_table(len(sh_rows), 4, Inches(7.22), Inches(1.52), Inches(5.46), Inches(5.42))
+    tbl_shape = s17.shapes.add_table(len(sh_rows), 4, Inches(7.22), Inches(1.52), Inches(5.46), Inches(5.42))
     tbl = tbl_shape.table
     tbl.columns[0].width = Inches(0.70)
     tbl.columns[1].width = Inches(1.32)
@@ -1314,25 +1469,25 @@ def build_review_presentation():
             )
 
     # =========================================================================
-    # SLIDE 15: [REVIEW 3 & 4] Module-Mapped FMEA (M1–M5)
+    # SLIDE 18: End-to-End Module FMEA — Pre-Exam & Live Exam (M1–M5)
     # =========================================================================
-    s15 = new_content_slide("Module-Mapped FMEA Risk Matrix — Modules M1 to M5", "REVIEW 3 & 4 · DELIVERABLE 3 (docs/FMEA_Risk_Analysis.xlsx)", 15)
+    s18 = new_content_slide("End-to-End Process FMEA — Pre-Exam & Live Exam Phases (M1–M5)", "REVIEW 3 & 4 · DELIVERABLE 3 (docs/FMEA_Risk_Analysis.xlsx)", 18)
 
     fmea_p1 = [
-        ("ID", "Module & Process", "Failure Mode", "S", "O", "D", "Init\nRPN", "Mitigation / Poka-Yoke Action", "Rev\nRPN", "Red."),
-        ("FM-01", "M1: Auth\nLogin & IDs", "Cross-role access or missing member ID", "8", "4", "5", "160", "RBAC tab gate + auto STU/TCH/ADM-XXXX IDs", "12", "-92.5%"),
-        ("FM-02", "M1: Auth\nValidation", "Blank registration fields / casing mismatch", "7", "5", "4", "140", "Trim/blank validator, role guard & error banner", "10", "-92.9%"),
-        ("FM-03", "M2: Studio\nQuiz Authoring", "Blank prompt, <4 choices, missing key", "7", "5", "5", "175", "Poka-Yoke check blocks save until valid", "21", "-88.0%"),
-        ("FM-04", "M2: Studio\nAI Synthesis", "API timeout returns empty MCQ JSON", "6", "5", "4", "120", "Offline topic synthesizer + schema validator", "20", "-83.3%"),
-        ("FM-05", "M3: Schedule\nTime Window", "Early attempt or late post-close entry", "8", "5", "5", "200", "liveFrom/liveUntil badges + timer cap", "12", "-94.0%"),
-        ("FM-06", "M4: Arena/QR\nQuiz Join", "Join code typo or broken QR deep-link", "6", "6", "4", "144", "Uppercase normalize + Camera/Image Scan QR", "16", "-88.9%"),
-        ("FM-07", "M4: Arena/QR\nMobile View", "Overflow / clipped buttons on 360px phone", "7", "6", "4", "168", "Mobile CSS breakpoints, bottom sheets & Focus", "10", "-94.0%"),
-        ("FM-08", "M5: Proctor\nTab Focus", "Undetected tab/window switch cheating", "8", "6", "7", "336", "visibilitychange + FocusOut real-time logs", "48", "-85.7%"),
+        ("ID", "Phase & Module", "Failure Mode", "S", "O", "D", "Init\nRPN", "Mitigation / Poka-Yoke Action", "Rev\nRPN", "Red."),
+        ("FM-01", "Pre-Exam · M1\nAuth & IDs", "Cross-role access or missing member ID", "8", "4", "5", "160", "RBAC tab gate + auto STU/TCH/ADM-XXXX IDs", "12", "-92.5%"),
+        ("FM-02", "Pre-Exam · M1\nValidation", "Blank registration fields / casing mismatch", "7", "5", "4", "140", "Trim/blank validator, role guard & error banner", "10", "-92.9%"),
+        ("FM-03", "Pre-Exam · M2\nQuiz Studio", "Blank prompt, <4 choices, missing key", "7", "5", "5", "175", "Poka-Yoke check blocks save until valid", "21", "-88.0%"),
+        ("FM-04", "Pre-Exam · M2\nAI Synthesis", "API timeout returns empty MCQ JSON", "6", "5", "4", "120", "Offline topic synthesizer + schema validator", "20", "-83.3%"),
+        ("FM-05", "Live Exam · M3\nScheduling", "Early attempt or late post-close entry", "8", "5", "5", "200", "liveFrom/liveUntil badges + timer cap", "12", "-94.0%"),
+        ("FM-06", "Live Exam · M4\nJoin & Scan QR", "Join code typo or broken QR deep-link", "6", "6", "4", "144", "Uppercase normalize + Camera/Image Scan QR", "16", "-88.9%"),
+        ("FM-07", "Live Exam · M4\nMobile Arena", "Overflow / clipped buttons on 360px phone", "7", "6", "4", "168", "Mobile CSS breakpoints, bottom sheets & Focus", "10", "-94.0%"),
+        ("FM-08", "Live Exam · M5\nProctoring", "Undetected tab/window switch cheating", "8", "6", "7", "336", "visibilitychange + FocusOut real-time logs", "48", "-85.7%"),
     ]
-    t15_shape = s15.shapes.add_table(len(fmea_p1), 10, Inches(0.65), Inches(1.52), Inches(12.03), Inches(5.45))
-    t15 = t15_shape.table
+    t18_shape = s18.shapes.add_table(len(fmea_p1), 10, Inches(0.65), Inches(1.52), Inches(12.03), Inches(5.45))
+    t18 = t18_shape.table
     for ci, w in enumerate([0.68, 1.55, 2.30, 0.42, 0.42, 0.42, 0.72, 3.80, 0.72, 1.00]):
-        t15.columns[ci].width = Inches(w)
+        t18.columns[ci].width = Inches(w)
 
     for r_i, row_vals in enumerate(fmea_p1):
         is_hdr = (r_i == 0)
@@ -1346,51 +1501,51 @@ def build_review_presentation():
             elif c_i in (8, 9):
                 fg = SAGE_DEEP
             style_table_cell(
-                t15.cell(r_i, c_i), val,
-                font_size=9.2 if not is_hdr else 9.5,
+                t18.cell(r_i, c_i), val,
+                font_size=9.1 if not is_hdr else 9.5,
                 bold=is_hdr or (c_i in (0, 6, 8, 9)),
                 color=fg, bg_color=bg,
                 align=PP_ALIGN.CENTER if c_i in (0, 3, 4, 5, 6, 8, 9) else PP_ALIGN.LEFT,
             )
 
     # =========================================================================
-    # SLIDE 16: [REVIEW 3 & 4] Module FMEA (M6–M9) + RPN Chart
+    # SLIDE 19: End-to-End FMEA — Post-Exam, Sync & Audit (M6–M9) + Chart
     # =========================================================================
-    s16 = new_content_slide("Module-Mapped FMEA (Modules M6–M9) & RPN Reduction Chart", "REVIEW 3 & 4 · PORTFOLIO RPN DROP: 171.1 -> 19.4 (-88.6%)", 16)
+    s19 = new_content_slide("End-to-End FMEA — Submission, Cloud Sync & Audit (M6–M9)", "REVIEW 3 & 4 · PORTFOLIO RPN DROP: 171.1 -> 19.4 (-88.6%)", 19)
 
     fmea_p2 = [
-        ("ID", "Module", "Failure Mode", "Init", "Mitigation / Poka-Yoke Action", "Rev", "Red."),
-        ("FM-09", "M6: Grading", "Confirm & Submit modal freeze / duplicate", "96", "O(1) key scoring (~25ms), modal close & lock", "10", "-89.6%"),
-        ("FM-10", "M6: Grading", "Wi-Fi drop / crash loses exam progress", "270", "Incremental localStorage + SQLite autosave", "36", "-86.7%"),
-        ("FM-11", "M7: Groups", "Wrong student joins / missed group quiz", "140", "GRP-XXXX invite, Group QR & in-chat quiz launch", "15", "-89.3%"),
-        ("FM-12", "M8: Firebase", "Stale cache overwrites live Firebase data", "200", "Bidirectional 5-node RTDB merge + Admin lock", "24", "-88.0%"),
-        ("FM-13", "M9: Admin/DB", "SQLite write lock or DB file corruption", "150", "ACID commits + automated backups/ snapshots", "30", "-80.0%"),
-        ("FM-14", "M9: Admin/DB", "CSV omits question breakdown / UTF-8 bug", "96", "RFC-4180 CSV + Question Breakdown modal", "8", "-91.7%"),
+        ("ID", "Phase & Module", "Failure Mode", "Init", "Mitigation / Poka-Yoke Action", "Rev", "Red."),
+        ("FM-09", "Submit · M6 Grading", "Confirm & Submit modal freeze / duplicate", "96", "O(1) key scoring (~25ms), modal close & lock", "10", "-89.6%"),
+        ("FM-10", "Exam · M6 Autosave", "Wi-Fi drop / crash loses exam progress", "270", "Incremental localStorage + SQLite autosave", "36", "-86.7%"),
+        ("FM-11", "Comms · M7 Groups", "Wrong student joins / missed group quiz", "140", "GRP-XXXX invite, Group QR & in-chat quiz launch", "15", "-89.3%"),
+        ("FM-12", "Cloud · M8 Firebase", "Stale cache overwrites live Firebase data", "200", "Bidirectional 5-node RTDB merge + Admin lock", "24", "-88.0%"),
+        ("FM-13", "Audit · M9 DB Lock", "SQLite write lock or DB file corruption", "150", "ACID commits + automated backups/ snapshots", "30", "-80.0%"),
+        ("FM-14", "Audit · M9 Exports", "CSV omits question breakdown / UTF-8 bug", "96", "RFC-4180 CSV + Question Breakdown modal", "8", "-91.7%"),
     ]
-    t16_shape = s16.shapes.add_table(len(fmea_p2), 7, Inches(0.65), Inches(1.52), Inches(12.03), Inches(2.55))
-    t16 = t16_shape.table
-    for ci, w in enumerate([0.72, 1.35, 2.75, 0.72, 4.77, 0.72, 1.00]):
-        t16.columns[ci].width = Inches(w)
+    t19_shape = s19.shapes.add_table(len(fmea_p2), 7, Inches(0.65), Inches(1.52), Inches(12.03), Inches(2.55))
+    t19 = t19_shape.table
+    for ci, w in enumerate([0.70, 1.85, 2.65, 0.68, 4.45, 0.70, 1.00]):
+        t19.columns[ci].width = Inches(w)
     for r_i, row_vals in enumerate(fmea_p2):
         is_hdr = (r_i == 0)
         for c_i, val in enumerate(row_vals):
             bg = SAGE_TEAL if is_hdr else (CARD_BG if r_i % 2 == 1 else SAND_ALT)
             fg = WHITE_TXT if is_hdr else (TERRA_DEEP if c_i == 3 else (SAGE_DEEP if c_i in (5, 6) else CHARCOAL))
             style_table_cell(
-                t16.cell(r_i, c_i), val,
-                font_size=9.2 if not is_hdr else 9.5,
+                t19.cell(r_i, c_i), val,
+                font_size=9.1 if not is_hdr else 9.5,
                 bold=is_hdr or (c_i in (0, 3, 5, 6)),
                 color=fg, bg_color=bg,
                 align=PP_ALIGN.CENTER if c_i in (0, 3, 5, 6) else PP_ALIGN.LEFT,
             )
 
-    s16.shapes.add_picture(fmea_chart_path, Inches(0.65), Inches(4.24), width=Inches(7.75), height=Inches(2.86))
+    s19.shapes.add_picture(fmea_chart_path, Inches(0.65), Inches(4.24), width=Inches(7.75), height=Inches(2.86))
 
-    add_card(s16, Inches(8.6), Inches(4.24), Inches(4.08), Inches(2.86), stripe_color=SAGE_TEAL)
-    b16r = s16.shapes.add_textbox(Inches(8.8), Inches(4.42), Inches(3.7), Inches(2.5))
-    tf16r = b16r.text_frame
-    tf16r.word_wrap = True
-    p = tf16r.paragraphs[0]
+    add_card(s19, Inches(8.6), Inches(4.24), Inches(4.08), Inches(2.86), stripe_color=SAGE_TEAL)
+    b19r = s19.shapes.add_textbox(Inches(8.8), Inches(4.42), Inches(3.7), Inches(2.5))
+    tf19r = b19r.text_frame
+    tf19r.word_wrap = True
+    p = tf19r.paragraphs[0]
     p.text = "FMEA AUDIT SUMMARY (M1–M9)"
     p.font.name = FONT_TITLE
     p.font.size = Pt(11.5)
@@ -1398,64 +1553,64 @@ def build_review_presentation():
     p.font.color.rgb = SAGE_DEEP
     p.space_after = Pt(6)
     f_kpis = [
-        "• Total Failure Modes Mapped: 14 (9 Modules)",
+        "• Complete Lifecycle: Pre, Live, Submit & Audit",
+        "• Failure Modes Audited: 14 across M1–M9",
         "• Avg Initial RPN: 171.1  (Peak: 336 in M5)",
         "• Avg Revised RPN: 19.4  (Peak: 48 in M5)",
         "• Overall Portfolio Risk Drop: -88.6%",
-        "• All 14 modes driven below RPN = 50 threshold",
         "• Workbook: docs/FMEA_Risk_Analysis.xlsx",
     ]
     for fk in f_kpis:
-        pk = tf16r.add_paragraph()
+        pk = tf19r.add_paragraph()
         pk.text = fk
         pk.font.name = FONT_BODY
-        pk.font.size = Pt(10)
+        pk.font.size = Pt(9.8)
         pk.font.color.rgb = CHARCOAL
         pk.space_before = Pt(3)
 
     # =========================================================================
-    # SLIDE 17: [REVIEW 3 & 4] House of Quality (HOQ / QFD) Diagram
+    # SLIDE 20: House of Quality (HOQ / QFD) Diagram
     # =========================================================================
-    s17 = new_content_slide("House of Quality (HOQ / QFD) — Voice of Customer to Engineering", "REVIEW 3 & 4 · DELIVERABLE 4 (docs/House_of_Quality_HOQ.xlsx)", 17)
-    s17.shapes.add_picture(hoq_chart_path, Inches(1.22), Inches(1.42), height=Inches(5.85))
+    s20 = new_content_slide("House of Quality (HOQ / QFD) — Voice of Customer to Engineering", "REVIEW 3 & 4 · DELIVERABLE 4 (docs/House_of_Quality_HOQ.xlsx)", 20)
+    s20.shapes.add_picture(hoq_chart_path, Inches(1.22), Inches(1.42), height=Inches(5.85))
 
     # =========================================================================
-    # SLIDE 18: [REVIEW 3 & 4] HOQ Engineering Priorities & Benchmark
+    # SLIDE 21: HOQ Technical Priorities, Trade-Offs & Feature Coverage Benchmark
     # =========================================================================
-    s18 = new_content_slide("HOQ Technical Priorities, Roof Trade-Offs & Competitive Benchmark", "REVIEW 3 & 4 · QFD ENGINEERING DECISIONS", 18)
+    s21 = new_content_slide("HOQ Technical Priorities, Trade-Offs & Feature Coverage Benchmark", "REVIEW 3 & 4 · QFD ENGINEERING DECISIONS", 21)
 
     hoq_ranks = [
-        ("Rank", "Technical Mechanism (HOW)", "Score", "Rel %", "Target / Achieved"),
-        ("#1", "HOW-1: Offline-First Firebase RTDB Sync", "192", "19.4%", "Live ~390ms across 5 nodes"),
-        ("#2", "HOW-8: Automated Pytest & Poka-Yoke Checks", "177", "17.9%", "7/7 tests + hard input gates"),
-        ("#3", "HOW-7: RBAC, STU/TCH IDs & Admin Cloud Gate", "141", "14.3%", "100% role isolation enforced"),
-        ("#4", "HOW-2: O(1) Auto-Grading & Submit Lock", "114", "11.5%", "15–35ms zero-freeze scoring"),
-        ("#5", "HOW-3: QR Generator & Camera/Image Scanner", "99", "10.0%", "1-click Quiz & Group QR"),
-        ("#6", "HOW-4: Window Focus / Visibility Proctoring", "96", "9.7%", "100% tab switches logged"),
-        ("#7", "HOW-5: Optional liveFrom/liveUntil Scheduler", "90", "9.1%", "Upcoming/Live/Ended + cap"),
-        ("#8", "HOW-6: Mobile PWA CSS & Focus Mode UI", "80", "8.1%", "0px overflow at 360px/390px"),
+        ("Rank", "Technical Mechanism (HOW)", "Score", "Rel %", "Target / Observed Status"),
+        ("#1", "HOW-1: Offline-First Firebase RTDB Sync", "192", "19.4%", "Target <1s | ~390ms across 5 nodes"),
+        ("#2", "HOW-8: Automated Pytest & Poka-Yoke Checks", "177", "17.9%", "7/7 tests passed + input guards"),
+        ("#3", "HOW-7: RBAC, STU/TCH IDs & Admin Cloud Gate", "141", "14.3%", "Role tabs & Admin Cloud locked"),
+        ("#4", "HOW-2: O(1) Auto-Grading & Submit Lock", "114", "11.5%", "Target <250ms | ~15–35ms measured"),
+        ("#5", "HOW-3: QR Generator & Camera/Image Scanner", "99", "10.0%", "Quiz & Group QR tested Web+Desktop"),
+        ("#6", "HOW-4: Window Focus / Visibility Proctoring", "96", "9.7%", "Blur/visibility counters logged"),
+        ("#7", "HOW-5: Optional liveFrom/liveUntil Scheduler", "90", "9.1%", "Upcoming/Live/Ended + timer cap"),
+        ("#8", "HOW-6: Mobile PWA CSS & Focus Mode UI", "80", "8.1%", "0px overflow at 360px/390px E2E"),
     ]
-    t18_shape = s18.shapes.add_table(len(hoq_ranks), 5, Inches(0.65), Inches(1.52), Inches(7.75), Inches(5.42))
-    t18 = t18_shape.table
+    t21_shape = s21.shapes.add_table(len(hoq_ranks), 5, Inches(0.65), Inches(1.52), Inches(7.75), Inches(5.42))
+    t21 = t21_shape.table
     for ci, w in enumerate([0.65, 3.35, 0.72, 0.78, 2.25]):
-        t18.columns[ci].width = Inches(w)
+        t21.columns[ci].width = Inches(w)
     for r_i, row_vals in enumerate(hoq_ranks):
         is_hdr = (r_i == 0)
         for c_i, val in enumerate(row_vals):
             bg = SAGE_TEAL if is_hdr else (CARD_BG if r_i % 2 == 1 else SAND_ALT)
             fg = WHITE_TXT if is_hdr else (SAGE_DEEP if c_i == 0 else (TERRA_DEEP if c_i == 2 else CHARCOAL))
             style_table_cell(
-                t18.cell(r_i, c_i), val,
-                font_size=9.5, bold=is_hdr or (c_i in (0, 2)),
+                t21.cell(r_i, c_i), val,
+                font_size=9.2, bold=is_hdr or (c_i in (0, 2)),
                 color=fg, bg_color=bg,
                 align=PP_ALIGN.CENTER if c_i in (0, 2, 3) else PP_ALIGN.LEFT,
             )
 
-    add_card(s18, Inches(8.6), Inches(1.52), Inches(4.08), Inches(2.58), stripe_color=SLATE_BLUE)
-    b18t = s18.shapes.add_textbox(Inches(8.78), Inches(1.68), Inches(3.72), Inches(2.30))
-    tf18t = b18t.text_frame
-    tf18t.word_wrap = True
-    p = tf18t.paragraphs[0]
+    add_card(s21, Inches(8.6), Inches(1.52), Inches(4.08), Inches(2.58), stripe_color=SLATE_BLUE)
+    b21t = s21.shapes.add_textbox(Inches(8.78), Inches(1.68), Inches(3.72), Inches(2.30))
+    tf21t = b21t.text_frame
+    tf21t.word_wrap = True
+    p = tf21t.paragraphs[0]
     p.text = "ROOF SYNERGIES & TRADE-OFFS"
     p.font.name = FONT_TITLE
     p.font.size = Pt(11)
@@ -1467,72 +1622,72 @@ def build_review_presentation():
         ("++ QR Scanner ↔ Mobile PWA: Touch UI powers instant classroom joining.", CHARCOAL),
         ("-  Sync Frequency vs Proctor Focus: Solved via debounced async RTDB saves.", TERRA_DEEP),
     ]:
-        pi = tf18t.add_paragraph()
+        pi = tf21t.add_paragraph()
         pi.text = f"• {item}"
         pi.font.name = FONT_BODY
         pi.font.size = Pt(9.5)
         pi.font.color.rgb = col
         pi.space_before = Pt(4)
 
-    add_card(s18, Inches(8.6), Inches(4.28), Inches(4.08), Inches(2.66), stripe_color=SAGE_TEAL)
-    b18b = s18.shapes.add_textbox(Inches(8.78), Inches(4.44), Inches(3.72), Inches(2.38))
-    tf18b = b18b.text_frame
-    tf18b.word_wrap = True
-    p = tf18b.paragraphs[0]
-    p.text = "COMPETITIVE BENCHMARK (AVG / 5.0)"
+    add_card(s21, Inches(8.6), Inches(4.28), Inches(4.08), Inches(2.66), stripe_color=SAGE_TEAL)
+    b21b = s21.shapes.add_textbox(Inches(8.78), Inches(4.44), Inches(3.72), Inches(2.38))
+    tf21b = b21b.text_frame
+    tf21b.word_wrap = True
+    p = tf21b.paragraphs[0]
+    p.text = "FEATURE-COVERAGE BENCHMARK (RUBRIC)"
     p.font.name = FONT_TITLE
-    p.font.size = Pt(11)
+    p.font.size = Pt(10.8)
     p.font.bold = True
     p.font.color.rgb = SAGE_DEEP
     p.space_after = Pt(6)
     for b_line, b_col in [
-        ("★ QuizSphere Pro: 5.00 / 5.00", SAGE_DEEP),
-        ("   Only platform with offline cache + Firebase RTDB + Proctoring + Scan QR + Groups + Schedule", MUTED_INK),
+        ("★ QuizSphere Pro: 5.00 / 5.00 (10/10 WHATs covered)", SAGE_DEEP),
+        ("   Covers offline cache + RTDB + Proctor + Scan QR + Groups + Schedule", MUTED_INK),
         ("◆ Google Forms: 2.80 / 5.00", OCHRE_DEEP),
-        ("   Lacks offline exam resilience, Focus proctoring, QR scanner & class groups", MUTED_INK),
+        ("   Lacks offline exam resilience, Focus proctoring, QR scanner & groups", MUTED_INK),
         ("▲ Paper Exams: 2.30 / 5.00", TERRA_DEEP),
-        ("   Zero auto-grading, manual tabulation & no real-time analytics", MUTED_INK),
+        ("   No auto-grading, manual tabulation & no instant audit ledger", MUTED_INK),
     ]:
-        pb = tf18b.add_paragraph()
+        pb = tf21b.add_paragraph()
         pb.text = b_line
         pb.font.name = FONT_BODY
-        pb.font.size = Pt(9.5 if "5.00" in b_line else 8.8)
+        pb.font.size = Pt(9.2 if "5.00" in b_line else 8.6)
         pb.font.bold = ("5.00" in b_line)
         pb.font.color.rgb = b_col
         pb.space_before = Pt(3 if "5.00" in b_line else 1)
 
     # =========================================================================
-    # SLIDE 19: TQM Quality Dashboard, Pareto 80/20 & Fishbone
+    # SLIDE 22: TQM Quality Dashboard, Pareto 80/20 & Fishbone
     # =========================================================================
-    s19 = new_content_slide("TQM Quality Dashboard, Pareto 80/20 & Ishikawa Fishbone", "REVIEW 4 · STATISTICAL QUALITY CONTROL (SQC)", 19)
+    s22 = new_content_slide("TQM Quality Dashboard, Pareto 80/20 & Ishikawa Fishbone", "REVIEW 4 · MEASURED TEST & SQC TELEMETRY", 22)
 
-    q_metrics_s19 = [
-        ("Grading Accuracy", "100.0%", SAGE_DEEP, SAGE_TEAL),
-        ("Average Latency", "24.8 ms", SLATE_BLUE, SLATE_BLUE),
-        ("Proctor Violation Rate", "0.4%", OCHRE_DEEP, OCHRE_GOLD),
-        ("Portfolio RPN Drop", "-88.6%", TERRA_DEEP, TERRACOTTA),
+    q_metrics_s22 = [
+        ("Test Suite Pass (7/7)", "100% Pass", SAGE_DEEP, SAGE_TEAL),
+        ("Measured Grading Speed", "24.8 ms", SLATE_BLUE, SLATE_BLUE),
+        ("Sample Violation Rate", "0.4%", OCHRE_DEEP, OCHRE_GOLD),
+        ("FMEA Avg RPN Drop", "-88.6%", TERRA_DEEP, TERRACOTTA),
     ]
-    for i, (mname, mval, txt_col, bar_col) in enumerate(q_metrics_s19):
+    for i, (mname, mval, txt_col, bar_col) in enumerate(q_metrics_s22):
         c_left = Inches(0.65 + i * 3.05)
-        add_card(s19, c_left, Inches(1.52), Inches(2.88), Inches(1.18), stripe_color=bar_col)
-        box = s19.shapes.add_textbox(c_left + Inches(0.15), Inches(1.66), Inches(2.58), Inches(0.95))
+        add_card(s22, c_left, Inches(1.52), Inches(2.88), Inches(1.18), stripe_color=bar_col)
+        box = s22.shapes.add_textbox(c_left + Inches(0.15), Inches(1.66), Inches(2.58), Inches(0.95))
         tf = box.text_frame
         tf.margin_left = tf.margin_right = 0
         p = tf.paragraphs[0]
         p.text = mname
         p.font.name = FONT_BODY
-        p.font.size = Pt(10.5)
+        p.font.size = Pt(10.2)
         p.font.color.rgb = MUTED_INK
         pv = tf.add_paragraph()
         pv.text = mval
         pv.font.name = FONT_TITLE
-        pv.font.size = Pt(22)
+        pv.font.size = Pt(21)
         pv.font.bold = True
         pv.font.color.rgb = txt_col
         pv.space_before = Pt(3)
 
-    add_card(s19, Inches(0.65), Inches(2.90), Inches(5.88), Inches(4.12), stripe_color=SLATE_BLUE)
-    bp_hdr = s19.shapes.add_textbox(Inches(0.85), Inches(3.04), Inches(5.48), Inches(0.30))
+    add_card(s22, Inches(0.65), Inches(2.90), Inches(5.88), Inches(4.12), stripe_color=SLATE_BLUE)
+    bp_hdr = s22.shapes.add_textbox(Inches(0.85), Inches(3.04), Inches(5.48), Inches(0.30))
     p = bp_hdr.text_frame.paragraphs[0]
     p.text = "PARETO 80/20 ROOT CAUSES (sqc_charts/pareto_analysis.png)"
     p.font.name = FONT_TITLE
@@ -1541,10 +1696,10 @@ def build_review_presentation():
     p.font.color.rgb = SLATE_BLUE
     pareto_img = os.path.abspath("sqc_charts/pareto_analysis.png")
     if os.path.exists(pareto_img):
-        s19.shapes.add_picture(pareto_img, Inches(0.82), Inches(3.40), width=Inches(5.54), height=Inches(3.46))
+        s22.shapes.add_picture(pareto_img, Inches(0.82), Inches(3.40), width=Inches(5.54), height=Inches(3.46))
 
-    add_card(s19, Inches(6.75), Inches(2.90), Inches(5.93), Inches(4.12), stripe_color=SAGE_TEAL)
-    bf_hdr = s19.shapes.add_textbox(Inches(6.95), Inches(3.04), Inches(5.53), Inches(0.30))
+    add_card(s22, Inches(6.75), Inches(2.90), Inches(5.93), Inches(4.12), stripe_color=SAGE_TEAL)
+    bf_hdr = s22.shapes.add_textbox(Inches(6.95), Inches(3.04), Inches(5.53), Inches(0.30))
     p = bf_hdr.text_frame.paragraphs[0]
     p.text = "ISHIKAWA FISHBONE DIAGRAM (sqc_charts/ishikawa_fishbone.png)"
     p.font.name = FONT_TITLE
@@ -1553,208 +1708,161 @@ def build_review_presentation():
     p.font.color.rgb = SAGE_DEEP
     fish_img = os.path.abspath("sqc_charts/ishikawa_fishbone.png")
     if os.path.exists(fish_img):
-        s19.shapes.add_picture(fish_img, Inches(6.92), Inches(3.40), width=Inches(5.59), height=Inches(3.46))
+        s22.shapes.add_picture(fish_img, Inches(6.92), Inches(3.40), width=Inches(5.59), height=Inches(3.46))
 
     # =========================================================================
-    # SLIDE 20: Working Application Demo Guide
+    # SLIDE 23: Working Demo Setup, Credentials & End-to-End Working Chain
     # =========================================================================
-    s20 = new_content_slide("Working Application Demo Guide — Live URLs, Setup & Credentials", "DEMO READINESS · WEB PWA + DESKTOP APP", 20)
+    s23 = new_content_slide("Live End-to-End Working Chain & Demo Credentials", "REVIEW 2 · WORKING CHAIN DEMONSTRATION", 23)
 
-    add_card(s20, Inches(0.65), Inches(1.52), Inches(5.8), Inches(5.45), stripe_color=SLATE_BLUE)
-    bl20 = s20.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.35), Inches(5.05))
-    tfl20 = bl20.text_frame
-    tfl20.word_wrap = True
-    p = tfl20.paragraphs[0]
-    p.text = "LAUNCH CHANNELS & TEST SUITE"
-    p.font.name = FONT_TITLE
-    p.font.size = Pt(12)
-    p.font.bold = True
-    p.font.color.rgb = SLATE_BLUE
-    p.space_after = Pt(8)
-    demo_cmds = [
-        ("1. Live Cloud Web PWA (GitHub Pages)", "https://vanshika071417.github.io/Online_Quiz_System/\nWorks directly in Desktop & Mobile Chrome; synced via Firebase RTDB."),
-        ("2. Native Windows Desktop App", "py desktop_app.py\nCustomTkinter GUI with 1:1 Web parity & pure-stdlib Firebase sync."),
-        ("3. Local FastAPI + WebSocket Server", "py server.py\nRuns SQLite API + WebSockets + /api/quizzes/code/{code}/qr."),
-        ("4. Automated Verification Suite", "py -m pytest test_quiz_system.py tests/test_desktop_auth.py -v\nExecutes 7 core integration & auth tests cleanly."),
-    ]
-    for ct, cd in demo_cmds:
-        pc = tfl20.add_paragraph()
-        pc.text = f"▶ {ct}:"
-        pc.font.name = FONT_BODY
-        pc.font.bold = True
-        pc.font.size = Pt(10.5)
-        pc.font.color.rgb = CHARCOAL
-        pc.space_before = Pt(6)
-        pcd = tfl20.add_paragraph()
-        pcd.text = f"   {cd}"
-        pcd.font.name = FONT_BODY
-        pcd.font.size = Pt(9.5)
-        pcd.font.color.rgb = MUTED_INK
-
-    add_card(s20, Inches(6.7), Inches(1.52), Inches(5.98), Inches(5.45), stripe_color=SAGE_TEAL)
-    br20 = s20.shapes.add_textbox(Inches(6.92), Inches(1.72), Inches(5.55), Inches(5.05))
-    tfr20 = br20.text_frame
-    tfr20.word_wrap = True
-    p = tfr20.paragraphs[0]
-    p.text = "READY-TO-USE DEMO ACCOUNTS"
-    p.font.name = FONT_TITLE
-    p.font.size = Pt(12)
+    add_card(s23, Inches(0.65), Inches(1.52), Inches(12.03), Inches(1.12), stripe_color=SAGE_TEAL)
+    b23_top = s23.shapes.add_textbox(Inches(0.85), Inches(1.64), Inches(11.63), Inches(0.92))
+    tf23t = b23_top.text_frame
+    tf23t.word_wrap = True
+    p = tf23_1 = tf23t.paragraphs[0]
+    p.text = "LIVE CHANNELS:  Web PWA (https://vanshika071417.github.io/Online_Quiz_System/)  |  Desktop (py desktop_app.py)  |  Tests (py -m pytest test_quiz_system.py tests/test_desktop_auth.py)"
+    p.font.name = FONT_BODY
+    p.font.size = Pt(9.8)
     p.font.bold = True
     p.font.color.rgb = SAGE_DEEP
-    p.space_after = Pt(8)
-    demo_accs = [
-        ("STUDENT (STU-1001)", "student", "student123", "Search quizzes, Scan QR (Quiz & Group), take timed Focus exam, instant scorecard."),
-        ("FACULTY (TCH-1001)", "faculty", "faculty123", "Examiner Studio, AI Wizard, optional Go-Live/End-At schedule, Group chat/polls & Gradebook Breakdown."),
-        ("ADMIN (ADM-1001)", "admin", "admin123", "Platform Control Center, Firebase Cloud Sync Settings, user governance & CSV exports."),
-    ]
-    for rh, un, pwd, purp in demo_accs:
-        pa = tfr20.add_paragraph()
-        pa.text = f"👤 {rh}:"
-        pa.font.name = FONT_BODY
-        pa.font.bold = True
-        pa.font.size = Pt(11)
-        pa.font.color.rgb = OCHRE_DEEP
-        pa.space_before = Pt(8)
-        pad = tfr20.add_paragraph()
-        pad.text = f"   Username: {un}  |  Password: {pwd}"
-        pad.font.name = FONT_BODY
-        pad.font.size = Pt(10.5)
-        pad.font.bold = True
-        pad.font.color.rgb = CHARCOAL
-        pad2 = tfr20.add_paragraph()
-        pad2.text = f"   {purp}"
-        pad2.font.name = FONT_BODY
-        pad2.font.size = Pt(9.5)
-        pad2.font.color.rgb = MUTED_INK
+    p2 = tf23t.add_paragraph()
+    p2.text = "DEMO ACCOUNTS:   Student: student / student123 (STU-1001)   |   Faculty: faculty / faculty123 (TCH-1001)   |   Admin: admin / admin123 (ADM-1001)"
+    p2.font.name = FONT_BODY
+    p2.font.size = Pt(10.5)
+    p2.font.bold = True
+    p2.font.color.rgb = CHARCOAL
+    p2.space_before = Pt(6)
 
-    # =========================================================================
-    # SLIDE 21: Live Demonstration Walkthroughs
-    # =========================================================================
-    s21 = new_content_slide("Live Demonstration Walkthroughs (Student · Faculty · Admin)", "LIVE SYSTEM VIVA FLOW", 21)
-
-    flows_s21 = [
-        ("STUDENT ARENA & SCAN QR FLOW", SLATE_BLUE, [
-            "1. Sign in as student (assigned STU-1001)",
-            "2. Search quizzes or click 'Scan QR' (Camera / Image / Link)",
-            "3. Join Classroom Group (GRP-XXXX) via Group QR or code",
-            "4. Launch live quiz & toggle distraction-free Focus Mode",
-            "5. Switch tabs briefly to verify Anti-Cheat violation counter",
-            "6. Click Confirm & Submit -> Scorecard & Review in ~25ms"
+    flows_s23 = [
+        ("1. FACULTY PUBLISH & SCHEDULE CHAIN", SAGE_TEAL, [
+            "1. Sign in as faculty (TCH-1001) in Examiner Studio",
+            "2. Author quiz or use AI Generator (Poka-Yoke validates 4 options & key)",
+            "3. Set optional Go-Live & End-At window + create GRP-XXXX Group",
+            "4. Share scannable QR / Code or launch directly in Group chat",
+            "5. Later inspect Gradebook Breakdown & CSV exports"
         ]),
-        ("FACULTY STUDIO & SCHEDULE FLOW", SAGE_TEAL, [
-            "1. Sign in as faculty (assigned TCH-1001)",
-            "2. Create quiz via AI Generator or Manual Studio",
-            "3. Set optional Go-Live & End-At schedule window",
-            "4. Share scannable QR code or launch directly in Group Chat",
-            "5. Open Class Gradebook -> inspect Marks, Attempted & Breakdown modal + export CSV"
+        ("2. STUDENT SCAN, FOCUS & SUBMIT CHAIN", SLATE_BLUE, [
+            "1. Sign in as student (STU-1001) on Mobile Chrome or Desktop",
+            "2. Scan Quiz/Group QR ('Scan QR') -> schedule verified 'Live Now'",
+            "3. Toggle Focus Mode; switch tab to observe Proctor counter",
+            "4. Click Confirm & Submit -> atomic scorecard + Q&A review (<35ms)",
+            "5. Attempt saved in Attempt Ledger & synced to Firebase RTDB"
         ]),
-        ("ADMIN TELEMETRY & CLOUD SYNC", TERRACOTTA, [
-            "1. Sign in as admin (assigned ADM-1001)",
-            "2. Verify Cloud Sync settings appear ONLY in Admin view",
-            "3. Click Sync Now / Test Firebase RTDB connectivity",
-            "4. Filter User Roster by Student/Faculty ID & inspect card",
-            "5. Export Users & Submissions CSVs & verify backups/"
+        ("3. ADMIN AUDIT, CLOUD & BACKUP CHAIN", TERRACOTTA, [
+            "1. Sign in as admin (ADM-1001) -> Open Admin Control Center",
+            "2. Verify Cloud Settings visible ONLY to Admin (Student/Faculty restricted)",
+            "3. Trigger Firebase RTDB Sync Now & verify cross-device state",
+            "4. Inspect User Governance & Attempt Audit Logs (Txn ID, Old/New, Reason)",
+            "5. Export Users/Submissions CSV & generate SQLite snapshot in backups/"
         ]),
     ]
-    for i, (title, col, steps) in enumerate(flows_s21):
+    for i, (title, col, steps) in enumerate(flows_s23):
         c_left = Inches(0.65 + i * 4.07)
-        add_card(s21, c_left, Inches(1.52), Inches(3.88), Inches(5.45), stripe_color=col)
-        box = s21.shapes.add_textbox(c_left + Inches(0.2), Inches(1.72), Inches(3.48), Inches(5.05))
+        add_card(s23, c_left, Inches(2.82), Inches(3.88), Inches(4.16), stripe_color=col)
+        box = s23.shapes.add_textbox(c_left + Inches(0.18), Inches(2.98), Inches(3.52), Inches(3.85))
         tf = box.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
         p.text = title
         p.font.name = FONT_TITLE
-        p.font.size = Pt(11.5)
+        p.font.size = Pt(10.8)
         p.font.bold = True
         p.font.color.rgb = col
-        p.space_after = Pt(10)
+        p.space_after = Pt(8)
         for st in steps:
             ps = tf.add_paragraph()
             ps.text = st
             ps.font.name = FONT_BODY
-            ps.font.size = Pt(10)
+            ps.font.size = Pt(9.5)
             ps.font.color.rgb = CHARCOAL
-            ps.space_before = Pt(7)
+            ps.space_before = Pt(5)
 
     # =========================================================================
-    # SLIDE 22: Conclusion & Review 1–4 Checklist
+    # SLIDE 24: Deliverables Summary & Viva Key Takeaways
     # =========================================================================
-    s22 = new_content_slide("Reviews 1–4 Deliverables Summary & Viva Defense Key Points", "PROJECT COMPLETION SUMMARY", 22)
+    s24 = new_content_slide("Reviews 1–4 Deliverables Summary & Viva Defense Key Points", "PROJECT COMPLETION SUMMARY", 24)
 
-    add_card(s22, Inches(0.65), Inches(1.52), Inches(5.8), Inches(5.45), stripe_color=SAGE_TEAL)
-    bl22 = s22.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.35), Inches(5.05))
-    tfl22 = bl22.text_frame
-    tfl22.word_wrap = True
-    p = tfl22.paragraphs[0]
-    p.text = "ALL REVIEW 1–4 DELIVERABLES VERIFIED"
+    add_card(s24, Inches(0.65), Inches(1.52), Inches(5.8), Inches(5.45), stripe_color=SAGE_TEAL)
+    bl24 = s24.shapes.add_textbox(Inches(0.88), Inches(1.72), Inches(5.35), Inches(5.05))
+    tfl24 = bl24.text_frame
+    tfl24.word_wrap = True
+    p = tfl24.paragraphs[0]
+    p.text = "ALL REVIEW 1–4 & PROCESS ITEMS VERIFIED"
     p.font.name = FONT_TITLE
-    p.font.size = Pt(12)
+    p.font.size = Pt(11.5)
     p.font.bold = True
     p.font.color.rgb = SAGE_DEEP
     p.space_after = Pt(10)
     checklist = [
-        "✔ Review 1 & 2 fixes + v4.13 Cloud, Groups, Schedule & Mobile UI",
+        "✔ Complete 12-Step Workflow + Role-wise Process Flows (5 Roles)",
+        "✔ Stakeholder Layman Need -> SRS Traceability Matrix",
+        "✔ Prioritized 5 Core Modules (P0) + Attempt Ledger + Audit Log",
         "✔ Working GitHub Repo + Live Pages PWA + Firebase RTDB Sync",
-        "✔ Stakeholder Excel Sheet (docs/Stakeholder_Analysis.xlsx)",
-        "✔ Module-Mapped FMEA Excel (14 modes, -88.6% RPN reduction)",
-        "✔ House of Quality (HOQ) Excel & QFD Priority Matrix",
-        "✔ SQC Pareto 80/20 Chart, Fishbone Diagram & PDCA Cycle",
+        "✔ Stakeholder, Module FMEA (-88.6% RPN) & HOQ Excel Workbooks",
+        "✔ SQC Pareto 80/20, Fishbone Diagram & PDCA Cycle",
         "✔ 7/7 pytest tests & live mobile/desktop E2E verification",
     ]
     for chk in checklist:
-        pc = tfl22.add_paragraph()
+        pc = tfl24.add_paragraph()
         pc.text = chk
         pc.font.name = FONT_BODY
-        pc.font.size = Pt(10.5)
+        pc.font.size = Pt(10.2)
         pc.font.color.rgb = CHARCOAL
         pc.space_before = Pt(6)
 
-    add_card(s22, Inches(6.7), Inches(1.52), Inches(5.98), Inches(5.45), stripe_color=OCHRE_GOLD)
-    br22 = s22.shapes.add_textbox(Inches(6.92), Inches(1.72), Inches(5.55), Inches(5.05))
-    tfr22 = br22.text_frame
-    tfr22.word_wrap = True
-    p = tfr22.paragraphs[0]
+    add_card(s24, Inches(6.7), Inches(1.52), Inches(5.98), Inches(5.45), stripe_color=OCHRE_GOLD)
+    br24 = s24.shapes.add_textbox(Inches(6.92), Inches(1.72), Inches(5.55), Inches(5.05))
+    tfr24 = br24.text_frame
+    tfr24.word_wrap = True
+    p = tfr24.paragraphs[0]
     p.text = "VIVA DEFENSE ONE-LINERS (KEY TAKEAWAYS)"
     p.font.name = FONT_TITLE
-    p.font.size = Pt(12)
+    p.font.size = Pt(11.5)
     p.font.bold = True
     p.font.color.rgb = OCHRE_DEEP
     p.space_after = Pt(12)
     viva_lines = [
-        ("Voice of Customer drives code:", "HOQ ranks Firebase Sync (#1) & Poka-Yoke (#2).", SLATE_BLUE),
+        ("Voice of Customer drives SRS:", "Stakeholder needs trace directly into FR/NFRs & HOQ.", SLATE_BLUE),
         ("Errors stopped at the source:", "Poka-Yoke, QR scan & time windows prevent faults.", SAGE_DEEP),
-        ("Risks measured by module:", "FMEA reduced RPN from 171.1 to 19.4 (-88.6%).", TERRA_DEEP),
-        ("Zero lost answers anywhere:", "Offline cache + SQLite + Firebase RTDB 1:1 parity.", OCHRE_DEEP),
+        ("Ledger & Audit leave zero blindspots:", "Txn ID, Old/New value & Attempt Ledger reconcile every mark.", TERRA_DEEP),
+        ("Risks audited end-to-end:", "Pre/Live/Post FMEA dropped avg RPN from 171.1 to 19.4 (-88.6%).", OCHRE_DEEP),
         ("Ready for Questions & Live Demo!", "Presented by Vanshika Malik · BBAT104 TQM.", CHARCOAL),
     ]
     for lead, tail, col in viva_lines:
-        pv = tfr22.add_paragraph()
+        pv = tfr24.add_paragraph()
         pv.text = f"• {lead}"
         pv.font.name = FONT_BODY
-        pv.font.size = Pt(11.5)
+        pv.font.size = Pt(11.2)
         pv.font.bold = True
         pv.font.color.rgb = col
         pv.space_before = Pt(7)
-        pt = tfr22.add_paragraph()
+        pt = tfr24.add_paragraph()
         pt.text = f"  {tail}"
         pt.font.name = FONT_BODY
-        pt.font.size = Pt(10)
+        pt.font.size = Pt(9.8)
         pt.font.color.rgb = MUTED_INK
 
-    # Remove old middle slides 1..15 cleanly now that new slides use slide18..slide38 (no partname collision!)
+    # Remove old middle slides 1..15 cleanly now that new slides use slide18..slide40
     for rm_idx in range(15, 0, -1):
         delete_slide_by_index(prs, rm_idx)
 
-    # Move preserved original 'Thank you' slide (now at index 1) to the end (index 22 -> Slide 23)
+    # Move preserved original 'Thank you' slide (now at index 1) to the end (index 24 -> Slide 25)
     sldIdLst = prs.slides._sldIdLst
     thank_you_el = list(sldIdLst)[1]
     sldIdLst.remove(thank_you_el)
     sldIdLst.append(thank_you_el)
 
     out_pptx = os.path.abspath("QuizSphere_Review_Presentation.pptx")
-    prs.save(out_pptx)
-    print(f"Saved {len(prs.slides)}-slide presentation (earlier theme): {out_pptx}")
+    try:
+        prs.save(out_pptx)
+        print(f"Saved {len(prs.slides)}-slide presentation (earlier theme + full rubric): {out_pptx}")
+        saved_path = out_pptx
+    except PermissionError:
+        alt_pptx = os.path.abspath("QuizSphere_Review_Presentation_Review1to4.pptx")
+        prs.save(alt_pptx)
+        print(f"Primary file locked by open PowerPoint; saved {len(prs.slides)}-slide presentation to: {alt_pptx}")
+        saved_path = alt_pptx
+    return saved_path
 
 
 if __name__ == "__main__":

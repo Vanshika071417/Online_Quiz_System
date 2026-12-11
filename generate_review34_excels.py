@@ -67,8 +67,212 @@ def style_header_row(ws, row_idx, headers, bg=NAVY_MED):
 
 def build_stakeholder_workbook(out_path):
     wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = "Stakeholder Register"
+
+    # --- Sheet 1: Exact 11-column VOC -> Process -> Module -> SRS -> DB -> Poka-Yoke -> TQM KPI template ---
+    ws_voc = wb.active
+    ws_voc.title = "Online Quiz System-VOC-SRS"
+    ws_voc.views.sheetView[0].showGridLines = True
+    ws_voc.freeze_panes = "F2"  # frozenRows=1, frozenColumns=5 matching example template
+
+    voc_headers = [
+        "No.",
+        "Stakeholder / Actor",
+        "Voice of Customer (VOC) – Requirements",
+        "Business Processes / Activities",
+        "Final Module Allocation",
+        "Submodules / Functionalities",
+        "Software User Role",
+        "SRS / Functional Requirements",
+        "Key Database Entities",
+        "Controls / Poka-Yoke",
+        "TQM KPI",
+    ]
+    ws_voc.row_dimensions[1].height = 30
+    grey_hdr = PatternFill("solid", fgColor="BFBFBF")
+    for idx, text in enumerate(voc_headers, 1):
+        c = ws_voc.cell(row=1, column=idx, value=text)
+        c.font = Font(name="Calibri", size=10, bold=True, color="000000")
+        c.fill = grey_hdr
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c.border = GRID_BORDER
+
+    voc_rows = [
+        (1, "Student / Candidate", "Find assigned or public quizzes easily and verify availability before starting",
+         "Quiz discovery, keyword search, schedule window check",
+         "M01 – Quiz Discovery & Candidate Arena",
+         "Search quiz bar, category tags, Upcoming / Live Now / Ended badges, duration & pass threshold preview",
+         "Student",
+         "FR-01: Search and filter published quizzes and view active live window status",
+         "Quiz, Quiz_Version, Attempt",
+         "Hide draft/archived items; prevent starting quiz outside liveFrom / liveUntil window",
+         "Search response time; schedule adherence rate"),
+        (2, "Student / Candidate", "Join a class quiz or classroom group quickly on mobile or desktop without typos",
+         "Code normalization, QR scanning, deep-link routing",
+         "M02 – Join Code & Scan QR Router",
+         "6-character Join Code input, Scan QR modal/dialog (Live Camera, QR Image upload, pasted URL), ?code / ?group deep-links",
+         "Student",
+         "FR-02: Resolve normalized uppercase Join Codes or decoded Quiz/Group QR payloads",
+         "Quiz, Classroom_Group, User",
+         "Auto uppercase & whitespace trim; validate code format before launch",
+         "QR / code join turnaround time; invalid-code error rate"),
+        (3, "Student / Candidate", "Take exams cleanly on mobile Chrome or desktop without clutter or accidental taps",
+         "Responsive exam delivery, question palette navigation, focus toggle",
+         "M01 – Quiz Discovery & Candidate Arena",
+         "360px/390px mobile breakpoints, question palette, review flag, distraction-free Focus Mode, bottom-sheet modals",
+         "Student",
+         "FR-03: Deliver timed MCQ assessment across Web PWA & Desktop UI cleanly",
+         "Quiz, Attempt, Quiz_Attempt_State",
+         "Prevent horizontal overflow; confirm dialog before final submission",
+         "Mobile viewport fit (0px overflow target); task completion rate"),
+        (4, "Student / Candidate", "Never lose answers if Wi-Fi drops, browser refreshes, or submit modal lags",
+         "Incremental answer autosave, atomic submit lock, crash recovery",
+         "M03 – Auto-Grading & Attempt Ledger",
+         "Local cache + SQLite incremental save, Confirm & Submit lock, instant O(1) grading, Attempt Ledger update",
+         "Student",
+         "FR-04: Persist in-progress selections and record final graded attempts atomically",
+         "Attempt, Attempt_Answer, Audit_Log",
+         "Prevent duplicate submit clicks; reopen recovery from local/SQLite cache",
+         "Unrecorded submission count (Target: 0); grading turnaround (<250ms target)"),
+        (5, "Student / Candidate", "Receive instant scores, answer explanations, and track past attempt history",
+         "Automated scoring, scorecard rendering, achievement verification",
+         "M03 – Auto-Grading & Attempt Ledger",
+         "Score %, Marks Scored, Questions Attempted/Wrong/Skipped, Answer Review explanations, Leaderboard & printable scorecard",
+         "Student",
+         "FR-05: Compute score breakdown and display question-by-question review immediately on submit",
+         "Attempt, Grade, Quiz",
+         "Reconcile Total Questions = Correct + Wrong + Skipped; lock answers post-submit",
+         "Grading key-match verification (7/7 test target); scorecard latency"),
+        (6, "Student / Candidate", "Stay connected with class peers, receive teacher notices, and join live polls/quizzes",
+         "Classroom group messaging, pinned notices, in-chat poll voting",
+         "M04 – Classroom Groups, Chat & Polls",
+         "GRP-XXXX group join, unique STU-XXXX member identity badge, live chat stream, pinned announcements, 1-click Start Group Quiz",
+         "Student",
+         "FR-06: Participate in classroom group chat, vote in polls, and launch in-chat quizzes",
+         "Classroom_Group, Group_Member, Group_Message, Poll",
+         "Validate GRP-XXXX code membership; prevent cross-group unauthorized posting",
+         "Group join success rate; poll & chat sync delay"),
+        (7, "Faculty / Teacher", "Author structured quizzes manually or synthesize MCQs fast without broken questions",
+         "Manual quiz authoring, AI syllabus question synthesis, validation",
+         "M05 – Examiner Studio & AI Generator",
+         "Multi-question Create/Edit/Delete, AI Topic/Difficulty/Count (3/5/8) generator with offline fallback, printable quiz paper",
+         "Faculty / Teacher",
+         "FR-07: Create, edit, and validate MCQs manually or via AI syllabus generator",
+         "Quiz, Quiz_Version, Audit_Log",
+         "Poka-Yoke guard blocks publish unless prompt, 4 options, and answer key are present",
+         "Malformed quiz publish rate (Target: 0); quiz authoring time"),
+        (8, "Faculty / Teacher", "Optionally control when a quiz automatically goes live and stops accepting entries",
+         "Exam window scheduling, live badge transition, timer capping",
+         "M06 – Timed Quiz Scheduler",
+         "Optional liveFrom (Go Live At) & liveUntil (End At) inputs in Studio & Group quick-create, auto countdown cap & auto-submit",
+         "Faculty / Teacher",
+         "FR-08: Enforce optional quiz availability windows and cap active attempt duration",
+         "Quiz, Attempt, Audit_Log",
+         "Verify liveFrom < liveUntil when both set; compute remaining = min(duration, liveUntil - now)",
+         "Early/late unauthorized entry count (Target: 0)"),
+        (9, "Faculty / Teacher", "Distribute quizzes quickly to classes or specific students via code, QR, or chat",
+         "QR generation, class group broadcasting, notice pinning",
+         "M04 – Classroom Groups, Chat & Polls",
+         "Per-quiz QR modal/PNG export (optional ?student= tag), Group QR invite, 1-click Launch Quiz in group chat",
+         "Faculty / Teacher",
+         "FR-09: Generate scannable Quiz/Group QR codes and publish directly to classroom groups",
+         "Quiz, Classroom_Group, Group_Message",
+         "Unique join_code & group_code generation; URL-encoded student deep-link",
+         "Quiz distribution setup time; QR decode success rate"),
+        (10, "Faculty / Teacher", "Review detailed student marks, skipped counts, per-question weakness, and export grades",
+         "Gradebook inspection, question breakdown drill-down, CSV export",
+         "M07 – Gradebook, Analytics & Exports",
+         "Class Gradebook table (Marks, Attempted, Wrong/Skipped), Question Breakdown modal, RFC-4180 CSV export",
+         "Faculty / Teacher",
+         "FR-10: Display attempt breakdowns per student/question and export gradebook CSVs",
+         "Attempt, Quiz, Audit_Log",
+         "Escape CSV fields properly; isolate teacher-only studio from Admin Cloud controls",
+         "Report generation time; reconciliation match with ledger"),
+        (11, "Exam Proctor / Invigilator", "Detect and log when students leave the exam window or switch browser tabs",
+         "Focus tracking, violation alerting, flagged-attempt review",
+         "M08 – Anti-Cheat Proctoring Hub",
+         "Window visibilitychange & OS FocusOut listeners, real-time warning banner, violation tally saved to attempt & Gradebook",
+         "Proctor / Faculty",
+         "FR-11: Capture window blur / tab-switch events with timestamps and flag high-violation attempts",
+         "Attempt, Audit_Log, User",
+         "Auto-increment immutable cheat_violations counter; flag ≥3 violations for faculty review",
+         "Focus-event capture rate; flagged attempt closure time"),
+        (12, "Course / Batch Coordinator", "Organize batches cleanly with unique Student/Teacher IDs and announcement channels",
+         "Member ID provisioning, classroom group management, batch polls",
+         "M04 – Classroom Groups, Chat & Polls",
+         "Deterministic STU-XXXX / TCH-XXXX / ADM-XXXX IDs on login/register, group roster, pinned notices & quick polls",
+         "Coordinator / Faculty",
+         "FR-12: Provision unique role-prefixed member IDs and manage classroom group spaces",
+         "User, Classroom_Group, Group_Member",
+         "Enforce unique ID assignment per user role; restrict quiz creation actions to TCH/ADM",
+         "Batch onboarding time; duplicate member ID incidents"),
+        (13, "Academic HOD / Dept Chair", "Monitor course pass rates, exam integrity trends, and question-level fairness",
+         "Department KPI review, violation rate monitoring, term reporting",
+         "M07 – Gradebook, Analytics & Exports",
+         "Platform pass-rate KPIs, score distribution analytics, candidate scorecard drill-down modal, Gradebook audit exports",
+         "HOD / Admin",
+         "FR-13: Generate consolidated pass-rate, violation-rate, and assessment analytics",
+         "Quiz, Attempt, User, Audit_Log",
+         "Reconcile KPI aggregates directly against committed Attempt Ledger rows",
+         "Pass rate variance; unresolved integrity appeal count"),
+        (14, "IT & Cloud Ops (Firebase/Pages)", "Keep static Web PWA and desktop clients synchronized reliably via Firebase RTDB",
+         "Bidirectional RTDB sync, service worker cache control, connectivity checks",
+         "M09 – Cloud Sync & Platform Governance",
+         "Offline-first bidirectional sync for quizzes, attempts, users, groups & group_messages; pure-stdlib Python RTDB client; sw.js v17",
+         "IT Ops / Admin",
+         "FR-14: Synchronize local Web/Desktop stores with Firebase RTDB asynchronously via merge",
+         "Quiz, Attempt, User, Classroom_Group, Group_Message",
+         "Merge by record ID/timestamp (never naive overwrite); test-connection diagnostic action",
+         "RTDB sync round-trip latency (~390ms observed); sync error count"),
+        (15, "TQM Faculty / QA Auditor", "Verify full process traceability from VOC & SRS to SQC charts, FMEA, HOQ & tests",
+         "SQC Pareto/Fishbone generation, FMEA risk scoring, automated testing",
+         "M07 – Gradebook, Analytics & Exports",
+         "Pareto 80/20 & Ishikawa Fishbone generator, Stakeholder/FMEA/HOQ Excel matrices, PDCA cycle log, pytest verification",
+         "QA Auditor / Reviewer",
+         "FR-15: Maintain reproducible SQC charts, FMEA/HOQ records, and automated test verification",
+         "Audit_Log, KPI_Record, Error_Log",
+         "Require RPN = S×O×D formula linkage; target post-mitigation RPN < 50 across modules",
+         "Portfolio RPN reduction (-88.6% observed); pytest pass count (7/7)"),
+        (16, "System Administrator", "Control user roles, restrict Cloud Settings to Admin only, and audit all state changes",
+         "User governance, RBAC enforcement, forensic audit logging",
+         "M09 – Cloud Sync & Platform Governance",
+         "Filterable User Governance roster, Admin-only Cloud Sync Settings popover/button, Forensic Audit Log (Txn ID, Old/New, Reason)",
+         "System Administrator",
+         "FR-16: Restrict Cloud Settings and roster governance to ADM roles and log key mutations",
+         "User, Role, Audit_Log, System_Config",
+         "Hide Cloud Sync controls from Student & Teacher; require mandatory User/Time/Action/Reason logs",
+         "Unauthorized config access count (Target: 0); audit completeness"),
+        (17, "System Administrator / Platform Owner", "Protect assessment databases against crashes via automated snapshots & clean exports",
+         "Database backup scheduling, integrity checks, consolidated CSV exports",
+         "M09 – Cloud Sync & Platform Governance",
+         "Automated timestamped SQLite backups in backups/, one-click Users & Submissions RFC-4180 CSV exports, dual-platform Web/Desktop health monitoring",
+         "System Administrator",
+         "FR-17: Create timestamped SQLite backups and export verified CSV rosters & attempt histories",
+         "Backup_Snapshot, Attempt, User, Audit_Log",
+         "Validate non-empty backup snapshot creation; preserve schema migrations without wiping records",
+         "Backup verification pass rate; recovery point objective (RPO)"),
+    ]
+
+    for idx, row_vals in enumerate(voc_rows, start=2):
+        ws_voc.row_dimensions[idx].height = 48
+        row_bg = WHITE if idx % 2 == 0 else ZEBRA_LIGHT
+        for col_i, val in enumerate(row_vals, 1):
+            c = ws_voc.cell(row=idx, column=col_i, value=val)
+            c.border = GRID_BORDER
+            if col_i == 1:
+                c.fill = grey_hdr
+                c.font = Font(name="Calibri", size=10, bold=True, color="000000")
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                c.fill = PatternFill("solid", fgColor=row_bg)
+                c.font = Font(name="Calibri", size=9.5, color=NAVY_DARK, bold=(col_i in (2, 5)))
+                c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+
+    voc_widths = [6, 22, 34, 28, 28, 38, 18, 34, 26, 36, 28]
+    for i, w in enumerate(voc_widths, 1):
+        ws_voc.column_dimensions[get_column_letter(i)].width = w
+
+    # --- Sheet 2: Stakeholder Register (existing Register preserved intact) ---
+    ws = wb.create_sheet("Stakeholder Register")
     ws.views.sheetView[0].showGridLines = True
 
     style_banner(
