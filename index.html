@@ -17,11 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   
   <!-- Styles -->
-  <link rel="stylesheet" href="./assets/css/variables.css?v=4.10">
-  <link rel="stylesheet" href="./assets/css/main.css?v=4.10">
-  <link rel="stylesheet" href="./assets/css/components.css?v=4.10">
-  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.10">
-  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.10">
+  <link rel="stylesheet" href="./assets/css/variables.css?v=4.11">
+  <link rel="stylesheet" href="./assets/css/main.css?v=4.11">
+  <link rel="stylesheet" href="./assets/css/components.css?v=4.11">
+  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.11">
+  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.11">
 </head>
 <body>
 
@@ -63,7 +63,7 @@
       </button>
 
       <div class="display-menu-wrap">
-        <button id="displayMenuBtn" class="access-btn" onclick="toggleDisplayMenu(event)" aria-expanded="false" aria-controls="displayMenuPopover" title="Display & Cloud Settings">
+        <button id="displayMenuBtn" class="access-btn" onclick="toggleDisplayMenu(event)" aria-expanded="false" aria-controls="displayMenuPopover" title="Display &amp; Accessibility">
           <span>⚙️</span><span class="tab-text">Display</span>
         </button>
         <div id="displayMenuPopover" class="display-popover" role="menu">
@@ -83,8 +83,8 @@
             <span>🎯 Focus Mode</span>
             <span class="display-popover-hint">Key: F</span>
           </button>
-          <div class="display-popover-divider"></div>
-          <button type="button" class="display-popover-item" onclick="openCloudSettingsModal(); closeDisplayMenu();">
+          <div id="displayCloudSyncDivider" class="display-popover-divider" style="display: none;"></div>
+          <button id="displayCloudSyncBtn" type="button" class="display-popover-item" style="display: none;" onclick="openCloudSettingsModal(); closeDisplayMenu();">
             <span>☁️ Cloud Sync Settings</span>
           </button>
         </div>
@@ -433,13 +433,6 @@
             </button>
             <button class="btn btn-cyan" onclick="examinerStudio.openCreateQuizModal()">
               + Create New Quiz
-            </button>
-            <label class="btn btn-secondary" style="margin: 0; cursor: pointer;">
-              📂 Import JSON
-              <input type="file" accept=".json" style="display: none;" onchange="examinerStudio.importQuiz(this.files[0])">
-            </label>
-            <button class="btn btn-secondary" onclick="examinerStudio.exportBackupSnapshot()">
-              💾 Backup Data
             </button>
           </div>
         </div>
@@ -1467,14 +1460,14 @@
 
   <!-- Scripts -->
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="./assets/js/quiz-data.js?v=4.10"></script>
-  <script src="./assets/js/firebase-config.js?v=4.10"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.10"></script>
-  <script src="./assets/js/examiner.js?v=4.10"></script>
-  <script src="./assets/js/certificates.js?v=4.10"></script>
-  <script src="./assets/js/auth.js?v=4.10"></script>
-  <script src="./assets/js/groups.js?v=4.10"></script>
-  <script src="./assets/js/admin.js?v=4.10"></script>
-  <script src="./assets/js/app.js?v=4.10"></script>
+  <script src="./assets/js/quiz-data.js?v=4.11"></script>
+  <script src="./assets/js/firebase-config.js?v=4.11"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.11"></script>
+  <script src="./assets/js/examiner.js?v=4.11"></script>
+  <script src="./assets/js/certificates.js?v=4.11"></script>
+  <script src="./assets/js/auth.js?v=4.11"></script>
+  <script src="./assets/js/groups.js?v=4.11"></script>
+  <script src="./assets/js/admin.js?v=4.11"></script>
+  <script src="./assets/js/app.js?v=4.11"></script>
 </body>
 </html>

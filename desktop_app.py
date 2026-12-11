@@ -1878,7 +1878,6 @@ class OnlineQuizDesktopApp(ctk.CTk):
             hover_color=c["btn_neutral_hover"],
             command=self.open_cloud_settings_dialog
         )
-        self.cloud_btn.pack(side="left", padx=3)
 
         # Candidate / User Name Pill
         self.user_chip_btn = ctk.CTkButton(
@@ -1929,6 +1928,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
                 )
             if hasattr(self, "logout_btn"):
                 self.logout_btn.pack_forget()
+            if hasattr(self, "cloud_btn"):
+                self.cloud_btn.pack_forget()
         else:
             # When logged in, restore tab switcher
             if hasattr(self, "nav_tabs_frame"):
@@ -1960,6 +1961,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
                         self.tab_groups_btn.pack(side="left", padx=3, pady=3)
                     if hasattr(self, "tab_admin_btn"):
                         self.tab_admin_btn.pack_forget()
+                    if hasattr(self, "cloud_btn"):
+                        self.cloud_btn.pack_forget()
                 elif role in ["faculty", "examiner", "teacher"]:
                     self.tab_candidate_btn.pack_forget()
                     self.tab_examiner_btn.pack(side="left", padx=3, pady=3)
@@ -1968,6 +1971,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
                         self.tab_groups_btn.pack(side="left", padx=3, pady=3)
                     if hasattr(self, "tab_admin_btn"):
                         self.tab_admin_btn.pack_forget()
+                    if hasattr(self, "cloud_btn"):
+                        self.cloud_btn.pack_forget()
                 else:
                     self.tab_candidate_btn.pack(side="left", padx=3, pady=3)
                     self.tab_examiner_btn.pack(side="left", padx=3, pady=3)
@@ -1976,6 +1981,8 @@ class OnlineQuizDesktopApp(ctk.CTk):
                         self.tab_groups_btn.pack(side="left", padx=3, pady=3)
                     if hasattr(self, "tab_admin_btn"):
                         self.tab_admin_btn.pack(side="left", padx=3, pady=3)
+                    if hasattr(self, "cloud_btn") and hasattr(self, "user_chip_btn"):
+                        self.cloud_btn.pack(side="left", padx=3, before=self.user_chip_btn)
 
             if hasattr(self, "logout_btn"):
                 self.logout_btn.pack(side="left", padx=(6, 0))
@@ -1987,6 +1994,9 @@ class OnlineQuizDesktopApp(ctk.CTk):
             self.show_user_profile_modal()
 
     def open_cloud_settings_dialog(self):
+        if not self.logged_in_user or (self.logged_in_user.get("role") or "").lower() != "admin":
+            messagebox.showwarning("Restricted Access", "Cloud Sync Settings are restricted to Administrators.")
+            return
         c = self.get_theme_colors()
         cfg = self.db.cloud.get_config()
         dialog = ctk.CTkToplevel(self)
@@ -3875,32 +3885,12 @@ class OnlineQuizDesktopApp(ctk.CTk):
 
         ctk.CTkButton(
             t_inner,
-            text="📂 Import JSON",
-            font=self.scaled_font(12),
-            fg_color=c["btn_neutral"],
-            hover_color=c["btn_neutral_hover"],
-            text_color=c["btn_neutral_text"],
-            command=self.handle_import_quiz_json
-        ).pack(side="left", padx=(0, 10))
-
-        ctk.CTkButton(
-            t_inner,
             text="📥 Export Gradebook CSV",
             font=self.scaled_font(12),
             fg_color=c["btn_neutral"],
             hover_color=c["btn_neutral_hover"],
             text_color=c["btn_neutral_text"],
             command=self.handle_export_csv
-        ).pack(side="left", padx=(0, 10))
-
-        ctk.CTkButton(
-            t_inner,
-            text="💾 Database Snapshot",
-            font=self.scaled_font(12),
-            fg_color=c["btn_neutral"],
-            hover_color=c["btn_neutral_hover"],
-            text_color=c["btn_neutral_text"],
-            command=self.handle_db_backup
         ).pack(side="left")
 
         # Active Quizzes & Student Join Codes Showcase + Search

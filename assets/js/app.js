@@ -593,6 +593,11 @@ window.updateCloudStatusBanner = function(text = null, isOk = true) {
 };
 
 window.openCloudSettingsModal = function() {
+  const user = window.authManager?.getCurrentUser();
+  if (!user || (user.role || "").toLowerCase() !== "admin") {
+    window.showToast?.("Cloud Sync Settings are restricted to Administrators.", "warning");
+    return;
+  }
   const modal = document.getElementById("cloudSettingsModal");
   const config = quizStorage.getCloudConfig();
   if (config) {

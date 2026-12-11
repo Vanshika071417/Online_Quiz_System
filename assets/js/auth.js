@@ -265,6 +265,8 @@
       const tabBtnAdmin = document.getElementById("tabBtnAdmin");
       const navUserChip = document.getElementById("navUserChip");
       const navLogoutBtn = document.getElementById("navLogoutBtn");
+      const displayCloudSyncBtn = document.getElementById("displayCloudSyncBtn");
+      const displayCloudSyncDivider = document.getElementById("displayCloudSyncDivider");
 
       if (!this.currentUser) {
         // Logged Out State
@@ -272,6 +274,8 @@
         if (tabBtnGroups) tabBtnGroups.style.display = "none";
         if (tabBtnAdmin) tabBtnAdmin.style.display = "none";
         if (navLogoutBtn) navLogoutBtn.style.display = "none";
+        if (displayCloudSyncBtn) displayCloudSyncBtn.style.display = "none";
+        if (displayCloudSyncDivider) displayCloudSyncDivider.style.display = "none";
         if (navUserChip) {
           navUserChip.innerHTML = "<span>🔒</span> <span class='tab-text'>Sign In</span>";
           navUserChip.className = "access-btn badge-cyan";
@@ -296,21 +300,27 @@
         }
 
         // Role-tailored Navigation Tabs:
-        // - Student: Show ONLY Candidate Arena; remove Examiner Studio and Admin Panel
-        // - Faculty / Examiner: Show ONLY Examiner Studio; remove Candidate Arena and Admin Panel
-        // - Admin: Show Candidate Arena, Examiner Studio, AND Admin Panel
+        // - Student: Candidate Arena + Groups (Cloud Sync Settings hidden)
+        // - Faculty / Examiner: Examiner Studio + Groups (Cloud Sync Settings hidden)
+        // - Admin: Candidate Arena, Examiner Studio, Admin Panel, AND Cloud Sync Settings
         if (role === "student" || role === "learner") {
           if (tabBtnStudent) tabBtnStudent.style.display = "inline-flex";
           if (tabBtnExaminer) tabBtnExaminer.style.display = "none";
           if (tabBtnAdmin) tabBtnAdmin.style.display = "none";
+          if (displayCloudSyncBtn) displayCloudSyncBtn.style.display = "none";
+          if (displayCloudSyncDivider) displayCloudSyncDivider.style.display = "none";
         } else if (role === "faculty" || role === "instructor" || role === "examiner" || role === "teacher") {
           if (tabBtnStudent) tabBtnStudent.style.display = "none";
           if (tabBtnExaminer) tabBtnExaminer.style.display = "inline-flex";
           if (tabBtnAdmin) tabBtnAdmin.style.display = "none";
+          if (displayCloudSyncBtn) displayCloudSyncBtn.style.display = "none";
+          if (displayCloudSyncDivider) displayCloudSyncDivider.style.display = "none";
         } else { // Admin
           if (tabBtnStudent) tabBtnStudent.style.display = "inline-flex";
           if (tabBtnExaminer) tabBtnExaminer.style.display = "inline-flex";
           if (tabBtnAdmin) tabBtnAdmin.style.display = "inline-flex";
+          if (displayCloudSyncBtn) displayCloudSyncBtn.style.display = "flex";
+          if (displayCloudSyncDivider) displayCloudSyncDivider.style.display = "block";
         }
 
         // Pre-fill candidate name across the app

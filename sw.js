@@ -1,5 +1,5 @@
 // Progressive Web App Service Worker
-const CACHE_NAME = 'quiz-system-cache-v14-student-qr-scanner';
+const CACHE_NAME = 'quiz-system-cache-v15-clean-panels';
 const ASSETS = [
   './',
   './index.html',
