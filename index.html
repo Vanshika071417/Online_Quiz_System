@@ -17,11 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   
   <!-- Styles -->
-  <link rel="stylesheet" href="./assets/css/variables.css?v=4.9">
-  <link rel="stylesheet" href="./assets/css/main.css?v=4.9">
-  <link rel="stylesheet" href="./assets/css/components.css?v=4.9">
-  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.9">
-  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.9">
+  <link rel="stylesheet" href="./assets/css/variables.css?v=4.10">
+  <link rel="stylesheet" href="./assets/css/main.css?v=4.10">
+  <link rel="stylesheet" href="./assets/css/components.css?v=4.10">
+  <link rel="stylesheet" href="./assets/css/examiner.css?v=4.10">
+  <link rel="stylesheet" href="./assets/css/quiz-taker.css?v=4.10">
 </head>
 <body>
 
@@ -247,9 +247,10 @@
             <h3 style="font-size: 1.15rem; color: var(--text-main); margin-bottom: 0.25rem;">🔑 Have a Quiz Code from your Teacher?</h3>
             <p style="font-size: 0.85rem; color: var(--text-muted);">Enter the 6-character code (e.g. <code>QZ-1001</code>) to load your class quiz.</p>
           </div>
-          <div class="join-code-controls" style="display: flex; gap: 0.5rem; width: 100%; max-width: 380px;">
-            <input type="text" id="joinCodeInputWeb" class="form-input" placeholder="e.g. QZ-1001" style="font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;">
-            <button class="btn btn-cyan" onclick="joinByCodeWeb()" style="white-space: nowrap;">Join Quiz 🚀</button>
+          <div class="join-code-controls" style="display: flex; gap: 0.5rem; flex-wrap: wrap; width: 100%; max-width: 490px;">
+            <input type="text" id="joinCodeInputWeb" class="form-input" placeholder="e.g. QZ-1001" style="flex: 1; min-width: 140px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;">
+            <button type="button" class="btn btn-cyan" onclick="joinByCodeWeb()" style="white-space: nowrap;">Join Quiz 🚀</button>
+            <button type="button" id="btnScanQrStudent" class="btn btn-secondary" onclick="openQrScannerModal()" style="white-space: nowrap;" title="Scan Quiz or Group QR Code">📷 Scan QR</button>
           </div>
         </div>
       </div>
@@ -1417,6 +1418,45 @@
     </div>
   </div>
 
+  <!-- 15. Student QR Scanner Modal -->
+  <div id="qrScannerModal" class="modal-backdrop">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 class="modal-title">📷 Scan Quiz or Group QR Code</h3>
+        <button type="button" class="modal-close" onclick="closeQrScannerModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="qrVideoWrapper" style="border-radius: var(--radius-md); overflow: hidden; background: #0f172a; margin-bottom: 0.75rem;">
+          <video id="qrScannerVideo" autoplay playsinline muted style="width: 100%; max-height: 250px; display: block; object-fit: cover;"></video>
+          <canvas id="qrScannerCanvas" style="display: none;"></canvas>
+        </div>
+
+        <div id="qrScannerStatus" style="padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); background: var(--bg-tertiary, rgba(148,163,184,0.12)); border: 1px solid var(--border-subtle); font-size: 0.82rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.85rem;">
+          📷 Requesting camera access...
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.9rem;">
+          <button type="button" id="btnToggleQrCamera" class="btn btn-cyan btn-sm" onclick="startQrCameraScanner()">🎥 Start Camera</button>
+          <label class="btn btn-secondary btn-sm" style="margin: 0; cursor: pointer;">
+            🖼️ Upload QR Image
+            <input type="file" id="qrScanFileInput" accept="image/*" style="display: none;" onchange="handleQrImageUpload(this.files[0])">
+          </label>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" style="font-size: 0.8rem;">Or Paste QR Link / Quiz or Group Code</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" id="qrManualPayloadInput" class="form-input" placeholder="e.g. https://.../?code=QZ-1001 or GRP-1001">
+            <button type="button" class="btn btn-primary btn-sm" onclick="submitManualQrPayload()">Open</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeQrScannerModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container"></div>
 
@@ -1426,14 +1466,15 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="./assets/js/quiz-data.js?v=4.9"></script>
-  <script src="./assets/js/firebase-config.js?v=4.9"></script>
-  <script src="./assets/js/quiz-engine.js?v=4.9"></script>
-  <script src="./assets/js/examiner.js?v=4.9"></script>
-  <script src="./assets/js/certificates.js?v=4.9"></script>
-  <script src="./assets/js/auth.js?v=4.9"></script>
-  <script src="./assets/js/groups.js?v=4.9"></script>
-  <script src="./assets/js/admin.js?v=4.9"></script>
-  <script src="./assets/js/app.js?v=4.9"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="./assets/js/quiz-data.js?v=4.10"></script>
+  <script src="./assets/js/firebase-config.js?v=4.10"></script>
+  <script src="./assets/js/quiz-engine.js?v=4.10"></script>
+  <script src="./assets/js/examiner.js?v=4.10"></script>
+  <script src="./assets/js/certificates.js?v=4.10"></script>
+  <script src="./assets/js/auth.js?v=4.10"></script>
+  <script src="./assets/js/groups.js?v=4.10"></script>
+  <script src="./assets/js/admin.js?v=4.10"></script>
+  <script src="./assets/js/app.js?v=4.10"></script>
 </body>
 </html>

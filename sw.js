@@ -1,5 +1,5 @@
 // Progressive Web App Service Worker
-const CACHE_NAME = 'quiz-system-cache-v13-firebase-sync';
+const CACHE_NAME = 'quiz-system-cache-v14-student-qr-scanner';
 const ASSETS = [
   './',
   './index.html',

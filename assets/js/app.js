@@ -723,6 +723,189 @@ window.checkPendingQrQuiz = function() {
   window.joinByCodeWeb();
 };
 
+// Student Panel QR Code Scanner (Camera + Image Upload + Manual Link/Code)
+window._qrStream = null;
+window._qrRafId = null;
+window._qrScanning = false;
+
+window._setQrStatus = function(msg) {
+  const el = document.getElementById("qrScannerStatus");
+  if (el) el.textContent = msg;
+};
+
+window.stopQrCameraScanner = function() {
+  window._qrScanning = false;
+  if (window._qrRafId) {
+    cancelAnimationFrame(window._qrRafId);
+    window._qrRafId = null;
+  }
+  if (window._qrStream) {
+    try {
+      window._qrStream.getTracks().forEach(t => t.stop());
+    } catch (e) {}
+    window._qrStream = null;
+  }
+  const video = document.getElementById("qrScannerVideo");
+  if (video) video.srcObject = null;
+};
+
+window.openQrScannerModal = function() {
+  const modal = document.getElementById("qrScannerModal");
+  const manualIn = document.getElementById("qrManualPayloadInput");
+  const fileIn = document.getElementById("qrScanFileInput");
+  if (manualIn) manualIn.value = "";
+  if (fileIn) fileIn.value = "";
+  if (modal) modal.classList.add("open");
+  window.startQrCameraScanner();
+};
+
+window.closeQrScannerModal = function() {
+  window.stopQrCameraScanner();
+  document.getElementById("qrScannerModal")?.classList.remove("open");
+};
+
+window._decodeCanvasQr = async function(canvas) {
+  if (typeof window.jsQR === "function") {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (ctx && canvas.width > 0 && canvas.height > 0) {
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const hit = window.jsQR(imgData.data, imgData.width, imgData.height);
+      if (hit && hit.data) return hit.data;
+    }
+  }
+  if ("BarcodeDetector" in window) {
+    try {
+      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+      const codes = await detector.detect(canvas);
+      if (codes && codes.length > 0 && codes[0].rawValue) {
+        return codes[0].rawValue;
+      }
+    } catch (e) {}
+  }
+  return null;
+};
+
+window.startQrCameraScanner = async function() {
+  window.stopQrCameraScanner();
+  const video = document.getElementById("qrScannerVideo");
+  const canvas = document.getElementById("qrScannerCanvas");
+  if (!video || !canvas) return;
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    window._setQrStatus("📷 Camera unavailable on this browser. Use 🖼️ Upload QR Image or paste the QR link below.");
+    return;
+  }
+
+  window._setQrStatus("📷 Starting camera — point at a Quiz or Group QR code...");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    window._qrStream = stream;
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    window._qrScanning = true;
+    window._setQrStatus("🟢 Camera active — hold QR code steady in frame.");
+
+    const tick = async () => {
+      if (!window._qrScanning) return;
+      if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const decoded = await window._decodeCanvasQr(canvas);
+          if (decoded) {
+            window.handleScannedQrPayload(decoded);
+            return;
+          }
+        }
+      }
+      if (window._qrScanning) {
+        window._qrRafId = requestAnimationFrame(tick);
+      }
+    };
+    window._qrRafId = requestAnimationFrame(tick);
+  } catch (err) {
+    window._setQrStatus("📷 Camera permission blocked or no camera detected. Use 🖼️ Upload QR Image or paste the link below.");
+  }
+};
+
+window.handleQrImageUpload = function(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = async () => {
+      const canvas = document.getElementById("qrScannerCanvas");
+      if (!canvas) return;
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const decoded = await window._decodeCanvasQr(canvas);
+      if (decoded) {
+        window.handleScannedQrPayload(decoded);
+      } else {
+        window._setQrStatus("⚠️ Could not detect a QR code in that image. Try a clearer image or paste the code.");
+        window.showToast?.("No QR code found in the uploaded image.", "warning");
+      }
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.submitManualQrPayload = function() {
+  const val = (document.getElementById("qrManualPayloadInput")?.value || "").trim();
+  if (!val) {
+    window.showToast?.("Paste a Quiz/Group QR link or code first.", "warning");
+    return;
+  }
+  window.handleScannedQrPayload(val);
+};
+
+window.handleScannedQrPayload = async function(rawText) {
+  const raw = String(rawText || "").trim();
+  if (!raw) return;
+  window.closeQrScannerModal();
+
+  let quizCode = "";
+  let studentName = "";
+  let groupCode = "";
+
+  try {
+    const url = /^https?:\/\//i.test(raw) ? new URL(raw) : (raw.includes("?") ? new URL(raw, window.location.origin) : null);
+    if (url) {
+      quizCode = (url.searchParams.get("code") || "").trim().toUpperCase();
+      studentName = (url.searchParams.get("student") || "").trim();
+      groupCode = (url.searchParams.get("group") || "").trim().toUpperCase();
+    }
+  } catch (e) {}
+
+  if (!quizCode && !groupCode) {
+    const upper = raw.toUpperCase();
+    if (upper.startsWith("GRP-")) {
+      groupCode = upper;
+    } else {
+      quizCode = upper;
+    }
+  }
+
+  if (groupCode) {
+    window.switchView("groups");
+    await window.groupsManager?.joinGroupByCode(groupCode);
+    return;
+  }
+
+  const nameInput = document.getElementById("candidateNameInput");
+  if (studentName && nameInput) {
+    nameInput.value = studentName;
+  }
+  const joinInput = document.getElementById("joinCodeInputWeb");
+  if (joinInput) joinInput.value = quizCode;
+  await window.joinByCodeWeb();
+};
+
 // AI Quiz Generator Modals & Handlers
 window.openAIGeneratorModal = function() {
   const modal = document.getElementById("aiGeneratorModal");

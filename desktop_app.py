@@ -13,6 +13,10 @@ import random
 import sqlite3
 import datetime
 import threading
+import uuid
+import mimetypes
+import urllib.request
+import urllib.error
 from urllib.parse import quote, urlparse, parse_qs
 import tkinter as tk
 from tkinter import messagebox, filedialog
@@ -38,6 +42,57 @@ BACKUPS_DIR = "backups"
 REPORTS_DIR = "reports"
 os.makedirs(BACKUPS_DIR, exist_ok=True)
 os.makedirs(REPORTS_DIR, exist_ok=True)
+
+
+def decode_qr_image_file(filepath):
+    """Decodes a QR code image file using OpenCV if installed, else GoQR API."""
+    if not filepath or not os.path.exists(filepath):
+        return False, "Selected image file was not found."
+
+    try:
+        import cv2
+        img = cv2.imread(filepath)
+        if img is not None:
+            detector = cv2.QRCodeDetector()
+            val, _, _ = detector.detectAndDecode(img)
+            if val and val.strip():
+                return True, val.strip()
+    except Exception:
+        pass
+
+    try:
+        boundary = f"----QuizSphereQR{uuid.uuid4().hex}"
+        mime_type = mimetypes.guess_type(filepath)[0] or "image/png"
+        filename = os.path.basename(filepath)
+        with open(filepath, "rb") as f:
+            file_bytes = f.read()
+
+        body = (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            f"Content-Type: {mime_type}\r\n\r\n"
+        ).encode("utf-8") + file_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+
+        req = urllib.request.Request(
+            "https://api.qrserver.com/v1/read-qr-code/",
+            data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+            method="POST"
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+        if isinstance(payload, list) and payload:
+            symbols = payload[0].get("symbol") or []
+            if symbols:
+                data = (symbols[0].get("data") or "").strip()
+                err = symbols[0].get("error")
+                if data:
+                    return True, data
+                if err:
+                    return False, f"QR decode failed: {err}"
+        return False, "No QR code detected in the selected image."
+    except Exception as e:
+        return False, f"QR scan failed: {e}"
 
 
 def parse_schedule_dt(value):
@@ -2625,7 +2680,20 @@ class OnlineQuizDesktopApp(ctk.CTk):
             text_color=c["btn_cyan_text"],
             command=self.handle_join_quiz_code
         )
-        join_btn.pack(side="left")
+        join_btn.pack(side="left", padx=(0, 8))
+
+        scan_qr_btn = ctk.CTkButton(
+            right_join,
+            text="📷 Scan QR",
+            width=116,
+            height=40,
+            font=self.scaled_font(12, weight="bold"),
+            fg_color=c["btn_neutral"],
+            hover_color=c["btn_neutral_hover"],
+            text_color=c["btn_neutral_text"],
+            command=self.open_student_qr_scanner_dialog
+        )
+        scan_qr_btn.pack(side="left")
 
         # Quizzes Grid Container
         self.cards_container = ctk.CTkFrame(scroll, fg_color="transparent")
@@ -2804,6 +2872,125 @@ class OnlineQuizDesktopApp(ctk.CTk):
             messagebox.showerror("Not Found", f"No quiz found matching Quiz Code: {code}")
             return
         self.open_readiness_modal(quiz)
+
+    def handle_scanned_qr_payload(self, raw_text):
+        raw = (raw_text or "").strip()
+        if not raw:
+            messagebox.showwarning("QR Payload", "Please provide or scan a valid QR link or code.")
+            return
+
+        quiz_code = ""
+        student_name = ""
+        group_code = ""
+        if "code=" in raw.lower() or "group=" in raw.lower() or raw.lower().startswith(("http://", "https://")):
+            parsed = urlparse(raw)
+            qs = parse_qs(parsed.query)
+            if "code" in qs and qs["code"]:
+                quiz_code = qs["code"][0].strip().upper()
+            if "student" in qs and qs["student"] and qs["student"][0].strip():
+                student_name = qs["student"][0].strip()
+            if "group" in qs and qs["group"]:
+                group_code = qs["group"][0].strip().upper()
+
+        if not quiz_code and not group_code:
+            upper = raw.upper()
+            if upper.startswith("GRP-"):
+                group_code = upper
+            else:
+                quiz_code = upper
+
+        if group_code:
+            user = self.logged_in_user or {}
+            ok, res = self.db.join_group_by_code(
+                group_code,
+                user.get("id", "usr-stu-1"),
+                user.get("member_code", "STU-1001"),
+                user.get("full_name", self.student_name),
+                user.get("role", "student")
+            )
+            if ok:
+                self.active_group_id = res["groupId"]
+                messagebox.showinfo("Group Joined", f"Joined group '{res['groupName']}' ({res['inviteCode']}) via QR!")
+                self.switch_nav_view("groups-hub")
+            else:
+                messagebox.showerror("Group Not Found", res)
+            return
+
+        if student_name:
+            self.student_name = student_name
+        if hasattr(self, "join_input") and self.join_input.winfo_exists():
+            self.join_input.delete(0, "end")
+            self.join_input.insert(0, quiz_code)
+            self.handle_join_quiz_code()
+        else:
+            quiz = self.db.get_quiz_by_code(quiz_code)
+            if not quiz:
+                messagebox.showerror("Not Found", f"No quiz found matching Quiz Code: {quiz_code}")
+                return
+            self.open_readiness_modal(quiz)
+
+    def open_student_qr_scanner_dialog(self):
+        c = self.get_theme_colors()
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("📷 Scan Quiz or Group QR Code")
+        dialog.geometry("500x340")
+        dialog.transient(self)
+        dialog.grab_set()
+        dialog.configure(fg_color=c["bg_primary"])
+
+        box = ctk.CTkFrame(dialog, fg_color=c["bg_card"], corner_radius=12, border_width=c["border_width"], border_color=c["card_border"])
+        box.pack(fill="both", expand=True, padx=20, pady=20)
+
+        ctk.CTkLabel(box, text="📷 Scan Quiz or Group QR", font=self.scaled_font(17, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18, pady=(16, 4))
+        ctk.CTkLabel(box, text="Select a QR code image from your device or paste a scanned Quiz/Group QR link.", font=self.scaled_font(11), text_color=c["text_secondary"], wraplength=420, justify="left").pack(anchor="w", padx=18, pady=(0, 12))
+
+        status_lbl = ctk.CTkLabel(box, text="Ready to scan a QR image or URL payload.", font=self.scaled_font(11, weight="bold"), text_color=c["text_cyan"], wraplength=420, justify="left")
+
+        def scan_image():
+            filepath = filedialog.askopenfilename(
+                title="Select Quiz or Group QR Image",
+                filetypes=[("Image Files", "*.png *.jpg *.jpeg *.bmp *.webp"), ("All Files", "*.*")]
+            )
+            if not filepath:
+                return
+            status_lbl.configure(text="⏳ Decoding QR image...", text_color=c["text_cyan"])
+            dialog.update_idletasks()
+            ok, res = decode_qr_image_file(filepath)
+            if not ok:
+                status_lbl.configure(text=f"⚠️ {res}", text_color="#ef4444")
+                return
+            dialog.destroy()
+            self.handle_scanned_qr_payload(res)
+
+        ctk.CTkButton(
+            box,
+            text="🖼️ Scan QR from Image File",
+            height=38,
+            font=self.scaled_font(12, weight="bold"),
+            fg_color=c["btn_cyan"],
+            hover_color=c["btn_cyan_hover"],
+            text_color=c["btn_cyan_text"],
+            command=scan_image
+        ).pack(fill="x", padx=18, pady=(0, 12))
+
+        ctk.CTkLabel(box, text="Or Paste QR Link / Code:", font=self.scaled_font(11, weight="bold"), text_color=c["text_primary"]).pack(anchor="w", padx=18)
+        payload_in = ctk.CTkEntry(box, placeholder_text="https://.../?code=QZ-1001 or GRP-1001", height=36, fg_color=c["bg_card_secondary"], text_color=c["text_primary"], border_color=c["card_border"])
+        payload_in.pack(fill="x", padx=18, pady=(4, 8))
+
+        status_lbl.pack(anchor="w", padx=18, pady=(2, 10))
+
+        def submit_payload():
+            val = payload_in.get().strip()
+            if not val:
+                status_lbl.configure(text="⚠️ Paste a QR link or code first.", text_color="#ef4444")
+                return
+            dialog.destroy()
+            self.handle_scanned_qr_payload(val)
+
+        btn_row = ctk.CTkFrame(box, fg_color="transparent")
+        btn_row.pack(fill="x", padx=18, pady=(0, 14))
+        ctk.CTkButton(btn_row, text="Close", width=90, height=34, font=self.scaled_font(11), fg_color=c["btn_neutral"], hover_color=c["btn_neutral_hover"], text_color=c["btn_neutral_text"], command=dialog.destroy).pack(side="left")
+        ctk.CTkButton(btn_row, text="Join via QR Payload 🚀", height=34, font=self.scaled_font(12, weight="bold"), fg_color=c["accent_primary"], hover_color=c["accent_hover"], text_color="#ffffff", command=submit_payload).pack(side="right")
 
     # =========================================================================
     # VIEW 2: READINESS CHECK MODAL (Mirrors Web Readiness Modal)
