@@ -199,11 +199,6 @@
       if (!user) return;
       this.applyRoleUI(user);
 
-      // Also pull latest groups from Firebase RTDB if enabled
-      if (window.cloudSync?.isEnabled()) {
-        await window.cloudSync.pullGroups();
-      }
-
       const store = this.getStore();
       const myGroups = this.getUserGroups(store);
       this.renderSidebar(myGroups);
