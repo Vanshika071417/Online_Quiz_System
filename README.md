@@ -274,7 +274,7 @@ Online_Quiz_System/
 │   ├── FMEA_MATRIX.md            # Failure Mode & Effects Analysis Summary (CO2)
 │   ├── Stakeholder_Analysis.xlsx # Review 3 & 4 Stakeholder Register & Quadrant Chart
 │   ├── FMEA_Risk_Analysis.xlsx   # Review 3 & 4 Module-Process FMEA w/ RPN Formulas
-│   ├── House_of_Quality_HOQ.xlsx # Review 3 & 4 QFD House of Quality Matrix & Ranks
+│   ├── House_of_Quality_HOQ.xlsx # Review 3 & 4 Single-Sheet 36×20 HOQ Matrix & Chart
 │   ├── PDCA_CYCLE.md             # Plan-Do-Check-Act Continuous Improvement Log (CO3)
 │   ├── USER_MANUAL.md            # Step-by-Step User Manual for all 3 roles (CO3)
 │   └── assets/                   # ER Diagram, FMEA RPN Chart & HOQ Diagram PNGs
@@ -351,7 +351,7 @@ python tqm_sqc_tools.py
 * **Updated 25-Slide Presentation:** [`QuizSphere_Review_Presentation.pptx`](./QuizSphere_Review_Presentation.pptx) — Uses the editorial Warm Cream / Sage Teal theme and includes the complete 12-step workflow, Role-wise process flows (5 roles), Stakeholder-to-SRS Traceability, Attempt Ledger equations, Forensic Audit Log, all v4.13 upgrades, plus Review 3 & 4 Stakeholder, End-to-End FMEA, and HOQ slides.
 * **Stakeholder Excel Sheet:** [`docs/Stakeholder_Analysis.xlsx`](./docs/Stakeholder_Analysis.xlsx) — 11-column **VOC → Process → Module → SRS → DB Entities → Poka-Yoke → TQM KPI** Master Sheet (`17` mapped actor flows, matching the `Online Quiz System-VOC-SRS` structure), plus Stakeholder Register & Power-Interest Quadrant Chart.
 * **Module-Mapped FMEA Excel Sheet:** [`docs/FMEA_Risk_Analysis.xlsx`](./docs/FMEA_Risk_Analysis.xlsx) — Module-by-module failure modes (`M1`–`M9`), Initial vs. Revised RPN formulas, and embedded RPN comparison chart.
-* **House of Quality (HOQ / QFD) Excel Sheet:** [`docs/House_of_Quality_HOQ.xlsx`](./docs/House_of_Quality_HOQ.xlsx) — 10 Customer WHATs × 8 Technical HOWs with Roof Correlations, `SUMPRODUCT` priority rankings, and Competitive Benchmarks (`QuizSphere Pro 5.00/5.00` vs. `Google Forms 2.80/5.00` vs. `Paper Exam 2.30/5.00`).
+* **House of Quality (HOQ / QFD) Excel Sheet:** [`docs/House_of_Quality_HOQ.xlsx`](./docs/House_of_Quality_HOQ.xlsx) — Consolidated **single-sheet** QFD matrix mapping **36 Customer Requests (`W01`–`W36`) × 20 Technical Requirements (`HOW-01`–`HOW-20`)** with a 20×20 Roof correlation grid, `SUMPRODUCT` importance scores (`183` formulas), same-sheet Ranked Priority Summary, embedded BarChart, and Feature-Coverage Benchmarks (`QuizSphere Pro 5.00/5.00` vs. `Google Forms 2.50/5.00` vs. `Paper Exam 1.97/5.00`).
 
 ---
 

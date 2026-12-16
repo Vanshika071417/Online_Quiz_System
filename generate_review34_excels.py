@@ -847,127 +847,197 @@ def build_hoq_workbook(out_path):
     ws.views.sheetView[0].showGridLines = True
 
     style_banner(
-        ws, 15,
-        "QuizSphere Pro — House of Quality (QFD) Engineering Matrix",
-        "Maps 10 Customer Requirements (WHATs) to 8 Technical Engineering Mechanisms (HOWs), Roof Correlations & Competitive Benchmarks"
+        ws, 27,
+        "QuizSphere Pro — Complete Single-Sheet House of Quality (QFD) Engineering Matrix",
+        "36 Customer Requests (W01–W36) × 20 Technical Requirements (HOW-01–HOW-20) | 20×20 Roof | Competitive Benchmark | Live SUMPRODUCT Priorities & Chart on 1 Sheet"
     )
 
+    # 20 Technical Engineering Requirements (HOW-01 .. HOW-20) -> Columns E..X (5..24)
     hows = [
-        ("HOW-1", "Offline-First\nFirebase RTDB Sync", "▲", "0 lost syncs; <400ms", "Live (~390ms across 5 nodes)"),
-        ("HOW-2", "O(1) Auto-Grading\n& Submit Lock", "▼", "<250ms turnaround", "15–35ms atomic grading"),
-        ("HOW-3", "QR Code Generator\n& Scan QR Router", "▲", "<3s join via code/QR", "1-click Quiz & Group QR"),
-        ("HOW-4", "Focus / Visibility\nAnti-Cheat Engine", "▲", "100% switch capture", "100% blur/visibility logged"),
-        ("HOW-5", "Optional liveFrom/\nliveUntil Scheduler", "▲", "0 premature entries", "Upcoming/Live/Ended + cap"),
-        ("HOW-6", "Mobile PWA CSS\n& Focus Mode UI", "▲", "0 overflow at 360px", "Verified 360x800 & 390x844"),
-        ("HOW-7", "RBAC, STU/TCH IDs\n& Admin Cloud Gate", "▲", "100% role isolation", "STU/TCH/ADM IDs + Admin lock"),
-        ("HOW-8", "Automated Pytest &\nPoka-Yoke Checks", "▲", "0 malformed publishes", "7/7 tests + hard input gates"),
+        ("HOW-01", "RBAC Role\nAccess Control", "▲", "Zero unauthorized cross-role routes", "Student/Faculty/Admin tabs isolated"),
+        ("HOW-02", "STU/TCH/ADM\nUnique IDs", "▲", "100% deterministic prefix IDs", "Auto STU/TCH/ADM-XXXX assigned"),
+        ("HOW-03", "Real-Time Quiz\nSearch Filter", "▲", "<100ms client search response", "Live 'Search quiz...' filter bar"),
+        ("HOW-04", "Normalized 6-Char\nJoin Code Engine", "▲", "<25ms uppercase code resolution", "Sub-25ms trim + case normalization"),
+        ("HOW-05", "QR Generator &\nScan QR Router", "▲", "<5s join via Camera/Image/Link", "Camera jsQR, PNG upload & URL router"),
+        ("HOW-06", "Optional Timed\nScheduler + Cap", "▲", "0 early/late entries; timer cap", "liveFrom/liveUntil + min(dur, end-now)"),
+        ("HOW-07", "Incremental\nAutosave Cache", "▲", "0 lost answers on crash/drop", "Real-time localStorage + SQLite cache"),
+        ("HOW-08", "O(1) Auto-Grading\n& Submit Lock", "▼", "<250ms turnaround; no modal hang", "15–35ms scoring + instant modal close"),
+        ("HOW-09", "Focus / Visibility\nProctor Engine", "▲", "Log focus loss & tab switches", "visibilitychange + OS FocusOut logged"),
+        ("HOW-10", "Mobile PWA CSS\n& Focus Mode UI", "▲", "0px horizontal overflow at 360px", "Verified 360x800, 390x844 & Focus"),
+        ("HOW-11", "Examiner Studio\n& Poka-Yoke", "▲", "Block incomplete MCQs before save", "Hard check: prompt + 4 opts + key"),
+        ("HOW-12", "AI Generator &\nOffline Fallback", "▲", "Generate 3/5/8 MCQs w/o outage", "Topic/difficulty AI + offline bank"),
+        ("HOW-13", "Classroom Groups\nChat & Polls", "▲", "GRP-XXXX invite, QR & chat quiz", "Group QR, notices, polls & 1-click launch"),
+        ("HOW-14", "Attempt Ledger &\nQ&A Breakdown", "▲", "Reconcile Total = C + W + Skipped", "Marks, Attempted, Wrong & Breakdown"),
+        ("HOW-15", "Offline-First\nFirebase RTDB", "▲", "<1000ms bidirectional cloud sync", "~390ms merge sync across 5 RTDB nodes"),
+        ("HOW-16", "Admin-Only Cloud\nSync Governance", "▲", "Hide Cloud Settings from Stu/Tch", "Admin-exclusive popover & navbar gate"),
+        ("HOW-17", "ACID SQLite &\nAuto Snapshots", "▲", "Atomic commits + hourly backups/", "ACID transactions + snapshot engine"),
+        ("HOW-18", "RFC-4180 CSV &\nPrint Scorecard", "▲", "UTF-8 clean CSV & printable sheets", "Roster, Gradebook & Exam Paper exports"),
+        ("HOW-19", "Forensic Audit\nTransaction Log", "▲", "Txn ID, User, Time, Old/New, Reason", "Traceable CRUD, schedule & flag logs"),
+        ("HOW-20", "Automated Pytest\n& SQC Tooling", "▲", "Reproducible tests, Pareto & FMEA", "7/7 pytest + Pareto/Fishbone/FMEA"),
     ]
 
-    # Roof section (Rows 4–11)
-    ws.merge_cells("A4:C11")
+    # 20 x 20 Roof Section (Rows 4..23)
+    ws.merge_cells("A4:C23")
     roof_title = ws.cell(
         row=4, column=1,
-        value="HOQ ROOF\n(Technical Correlations)\n\n++ = Strong Synergy\n+ = Positive Support\n- = Engineering Trade-off"
+        value=(
+            "HOUSE OF QUALITY ROOF\n"
+            "(20 × 20 Technical Correlations)\n\n"
+            "++  Strong Positive Synergy\n"
+            "+   Positive Support\n"
+            "-   Engineering Trade-Off\n"
+            "■   Self Diagonal"
+        )
     )
-    roof_title.font = Font(name="Calibri", size=10, bold=True, color=NAVY_DARK)
+    roof_title.font = Font(name="Calibri", size=10.5, bold=True, color=NAVY_DARK)
     roof_title.fill = PatternFill("solid", fgColor=BLUE_BG)
     roof_title.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    # Upper-triangle correlation map (1-indexed i < j)
+    # Sparse upper-triangle correlations (1-based indices i < j)
     corr_pairs = {
-        (1, 2): "+", (1, 3): "+", (1, 5): "+", (1, 6): "+", (1, 7): "++", (1, 8): "+",
-        (2, 4): "+", (2, 5): "+", (2, 8): "++",
-        (3, 5): "+", (3, 6): "++", (3, 7): "+",
-        (4, 5): "+", (4, 6): "+", (4, 8): "+",
-        (5, 7): "+", (5, 8): "+",
-        (6, 7): "+", (6, 8): "+",
-        (7, 8): "++",
-        (1, 4): "-", (2, 6): "-",  # slight trade-offs: sync bandwidth vs background polling; rich mobile vs compute budget
+        (1, 2): "++", (1, 13): "+", (1, 16): "++", (1, 19): "++",
+        (2, 13): "++", (2, 14): "+", (2, 15): "+", (2, 19): "++",
+        (3, 4): "+", (3, 6): "+", (3, 10): "+",
+        (4, 5): "++", (4, 6): "+", (4, 13): "+",
+        (5, 10): "++", (5, 13): "++",
+        (6, 8): "+", (6, 9): "+", (6, 13): "+", (6, 19): "+",
+        (7, 8): "++", (7, 14): "+", (7, 15): "++", (7, 17): "+",
+        (8, 14): "++", (8, 17): "+", (8, 19): "+", (8, 20): "+",
+        (9, 10): "+", (9, 14): "+", (9, 19): "++", (9, 20): "+",
+        (10, 13): "+", (10, 15): "-",
+        (11, 12): "++", (11, 18): "+", (11, 20): "++",
+        (12, 15): "+", (12, 20): "+",
+        (13, 15): "++", (13, 19): "+",
+        (14, 18): "++", (14, 19): "++", (14, 20): "+",
+        (15, 16): "++", (15, 17): "+", (15, 9): "-",
+        (16, 19): "++",
+        (17, 18): "+", (17, 19): "++", (17, 20): "++",
+        (18, 20): "+",
+        (19, 20): "++",
     }
 
-    for i in range(8):
+    for i in range(20):
         r = 4 + i
-        ws.row_dimensions[r].height = 19
-        lbl = ws.cell(row=r, column=4, value=f"{hows[i][0]} Correlation")
-        lbl.font = Font(name="Calibri", size=9, bold=True, color=NAVY_DARK)
+        ws.row_dimensions[r].height = 17
+        lbl = ws.cell(row=r, column=4, value=f"{hows[i][0]}")
+        lbl.font = Font(name="Calibri", size=8.5, bold=True, color=NAVY_DARK)
         lbl.fill = PatternFill("solid", fgColor="E2E8F0")
-        lbl.alignment = Alignment(horizontal="right", vertical="center")
+        lbl.alignment = Alignment(horizontal="center", vertical="center")
         lbl.border = GRID_BORDER
-        for j in range(8):
+        for j in range(20):
             c = ws.cell(row=r, column=5 + j)
             c.border = GRID_BORDER
             c.alignment = Alignment(horizontal="center", vertical="center")
             if i == j:
                 c.value = "■"
                 c.fill = PatternFill("solid", fgColor=SLATE_HEADER)
-                c.font = Font(name="Calibri", size=9, color=WHITE)
+                c.font = Font(name="Calibri", size=8, color=WHITE)
             elif i < j:
-                sym = corr_pairs.get((i + 1, j + 1), "")
+                sym = corr_pairs.get((i + 1, j + 1), corr_pairs.get((j + 1, i + 1), ""))
                 c.value = sym
                 if sym == "++":
                     c.fill = PatternFill("solid", fgColor=GREEN_BG)
-                    c.font = Font(name="Calibri", size=9, bold=True, color=GREEN_FG)
+                    c.font = Font(name="Calibri", size=8.5, bold=True, color=GREEN_FG)
                 elif sym == "+":
                     c.fill = PatternFill("solid", fgColor=BLUE_BG)
-                    c.font = Font(name="Calibri", size=9, bold=True, color=BLUE_FG)
+                    c.font = Font(name="Calibri", size=8.5, bold=True, color=BLUE_FG)
                 elif sym == "-":
                     c.fill = PatternFill("solid", fgColor=AMBER_BG)
-                    c.font = Font(name="Calibri", size=9, bold=True, color=AMBER_FG)
+                    c.font = Font(name="Calibri", size=8.5, bold=True, color=AMBER_FG)
             else:
                 c.fill = PatternFill("solid", fgColor="F1F5F9")
 
-    # Right of Roof: Legend
-    ws.merge_cells("M4:O11")
+    # Right of Roof: Legend (Y4:AA23)
+    ws.merge_cells("Y4:AA23")
     leg = ws.cell(
-        row=4, column=13,
-        value="RELATIONSHIP WEIGHTS\n9 = Strong (●)\n3 = Moderate (○)\n1 = Weak (△)\n\nCOMPETITIVE BENCHMARK\nScale: 1 (Poor) to 5 (Best)"
+        row=4, column=25,
+        value=(
+            "RELATIONSHIP SCORING\n"
+            "9 = Strong (Direct)\n"
+            "3 = Moderate\n"
+            "1 = Weak\n"
+            "Blank = None\n\n"
+            "FEATURE RUBRIC BENCHMARK\n"
+            "Scale: 1 (None) to 5 (Full)\n"
+            "Evaluated across all 36\n"
+            "QuizSphere Pro requests"
+        )
     )
     leg.font = Font(name="Calibri", size=9.5, bold=True, color=NAVY_DARK)
     leg.fill = PatternFill("solid", fgColor="F8FAFC")
     leg.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    # Row 13: Improvement Direction
-    ws.row_dimensions[13].height = 20
-    ws.merge_cells("A13:D13")
-    d_lbl = ws.cell(row=13, column=1, value="DIRECTION OF IMPROVEMENT (▲ Maximize | ▼ Minimize)")
+    # Row 25: Direction of Improvement + Benchmark Banner
+    ws.row_dimensions[25].height = 20
+    ws.merge_cells("A25:D25")
+    d_lbl = ws.cell(row=25, column=1, value="DIRECTION OF IMPROVEMENT (▲ Maximize | ▼ Minimize)")
     d_lbl.font = Font(name="Calibri", size=9, bold=True, color=WHITE)
     d_lbl.fill = PatternFill("solid", fgColor=SLATE_HEADER)
     d_lbl.alignment = Alignment(horizontal="right", vertical="center")
     for j, h in enumerate(hows):
-        c = ws.cell(row=13, column=5 + j, value=h[2])
+        c = ws.cell(row=25, column=5 + j, value=h[2])
         c.fill = PatternFill("solid", fgColor=SLATE_HEADER)
         c.font = Font(name="Calibri", size=10, bold=True, color="38BDF8")
         c.alignment = Alignment(horizontal="center", vertical="center")
         c.border = GRID_BORDER
-    ws.merge_cells("M13:O13")
-    cb_hdr = ws.cell(row=13, column=13, value="COMPETITIVE BENCHMARK (1–5)")
+    ws.merge_cells("Y25:AA25")
+    cb_hdr = ws.cell(row=25, column=25, value="COMPETITIVE BENCHMARK (1–5)")
     cb_hdr.font = Font(name="Calibri", size=9, bold=True, color=WHITE)
     cb_hdr.fill = PatternFill("solid", fgColor=NAVY_MED)
     cb_hdr.alignment = Alignment(horizontal="center", vertical="center")
 
-    # Row 14: Main Matrix Headers
+    # Row 26: Main Matrix Header Row
     main_headers = [
-        "ID", "Customer Requirements (WHATs)", "Imp.\n(1-5)", "Rel.\nWt %",
+        "ID", "Customer Request / Requirement (WHAT)", "Imp.\n(1-5)", "Rel.\nWt %",
         *[f"{h[0]}\n{h[1]}" for h in hows],
         "QuizSphere\nPro", "Google\nForms", "Paper\nExam"
     ]
-    style_header_row(ws, 14, main_headers)
-    ws.row_dimensions[14].height = 42
-    ws.freeze_panes = "E15"
+    style_header_row(ws, 26, main_headers)
+    ws.row_dimensions[26].height = 44
+    ws.freeze_panes = "E27"
 
-    # 10 WHATs with relationship matrix values (rows 15..24) and competitive ratings
-    # Matrix weights: 9, 3, 1, None
+    # 36 Customer Requests (W01 .. W36) mapped sparsely to HOW-01 .. HOW-20 (indices 1..20)
     whats = [
-        ("W01", "Zero lost answers during crash or network drop", 5,      [9, 9, None, None, None, None, None, 3], 5, 3, 4),
-        ("W02", "Instant, accurate grading & question breakdown", 5,     [3, 9, None, None, None, None, None, 9], 5, 4, 1),
-        ("W03", "Effortless quiz & group joining (Code / Scan QR)", 4,   [3, None, 9, None, 3, 3, 3, 3],        5, 3, 1),
-        ("W04", "Fair, cheat-resistant exam environment", 5,             [None, None, None, 9, 3, 1, 3, 3],     5, 2, 4),
-        ("W05", "Flexible optional Go-Live & End-At scheduling", 4,      [3, 3, None, 3, 9, None, None, 3],     5, 2, 3),
-        ("W06", "Real-time cross-device sync (Web & Desktop)", 5,        [9, None, 3, None, 3, 3, 9, 3],        5, 4, 1),
-        ("W07", "Clean mobile-friendly UI & Focus Mode", 4,              [None, None, 3, 3, None, 9, None, 3],    5, 4, 2),
-        ("W08", "Classroom groups, live chat & in-chat polls", 4,        [9, None, 9, None, 3, 3, 3, None],     5, 1, 2),
-        ("W09", "Role-based security & unique STU/TCH/ADM IDs", 5,       [3, None, None, 3, None, None, 9, 3],   5, 2, 3),
-        ("W10", "Exportable CSV gradebooks & automated DB backups", 4,   [3, 3, None, 3, None, None, 3, 9],      5, 3, 2),
+        # --- Student Requests (W01–W12) ---
+        ("W01", "Never lose answers if Wi-Fi drops or browser refreshes mid-quiz", 5,      {7: 9, 8: 9, 15: 9, 17: 3, 20: 3}, 5, 3, 4),
+        ("W02", "Submit button closes cleanly with zero modal freeze on click", 5,        {8: 9, 14: 3, 20: 9},               5, 4, 2),
+        ("W03", "Receive instant marks, pass/fail status, and Q&A explanations", 5,       {8: 9, 14: 9, 18: 3, 20: 3},        5, 4, 1),
+        ("W04", "Join quizzes rapidly using a short 6-character teacher code", 4,         {4: 9, 3: 3, 10: 3},                5, 3, 1),
+        ("W05", "Scan Quiz or Group QR codes via phone camera or image upload", 4,        {5: 9, 4: 3, 10: 9, 13: 3},         5, 2, 1),
+        ("W06", "Search quizzes by title cleanly without cluttered UI labels", 4,           {3: 9, 10: 3, 11: 3},               5, 3, 1),
+        ("W07", "Take exams comfortably on 360px/390px mobile Chrome browsers", 5,         {10: 9, 5: 3, 8: 3, 20: 3},         5, 4, 2),
+        ("W08", "Enable distraction-free Focus Mode during timed tests", 4,               {10: 9, 9: 3},                      5, 2, 3),
+        ("W09", "View live remaining exam countdown capped to scheduled closing time", 4,  {6: 9, 8: 3, 10: 3},                5, 2, 3),
+        ("W10", "See clear Upcoming / Live Now / Ended status before clicking Start", 4,  {6: 9, 3: 3, 11: 3},                5, 2, 2),
+        ("W11", "Join classroom groups, view pinned notices, and vote in live polls", 4,  {13: 9, 2: 3, 5: 3, 15: 9},         5, 1, 2),
+        ("W12", "Track personal attempt history, leaderboard rank, and print scorecards", 4,{14: 9, 18: 9, 15: 3},              5, 3, 1),
+        # --- Faculty / Teacher Requests (W13–W22) ---
+        ("W13", "Author multi-question MCQs quickly without publishing broken tests", 5,  {11: 9, 19: 3, 20: 9},              5, 4, 3),
+        ("W14", "Synthesize MCQs automatically from topic & difficulty with fallback", 4, {12: 9, 11: 9, 20: 3},              5, 1, 1),
+        ("W15", "Optionally configure Go-Live and End-At exam windows per quiz", 4,     {6: 9, 11: 3, 19: 3},               5, 2, 3),
+        ("W16", "Generate scannable Quiz QRs with optional pre-filled student name", 4,  {5: 9, 4: 3, 11: 3},                5, 2, 1),
+        ("W17", "Launch quizzes directly inside classroom group chat for 1-click entry", 4,{13: 9, 4: 3, 6: 3, 15: 9},         5, 1, 1),
+        ("W18", "Inspect Marks Scored, Attempted, Wrong & Skipped in Gradebook", 5,      {14: 9, 8: 3, 18: 3},               5, 3, 2),
+        ("W19", "Drill down into student answers question-by-question for appeals", 4,    {14: 9, 19: 9, 18: 3},               5, 3, 2),
+        ("W20", "Export clean UTF-8 class gradebooks and printable question papers", 4,   {18: 9, 14: 3, 11: 3},               5, 4, 1),
+        ("W21", "Keep Examiner Studio uncluttered without Admin/JSON sync dialogs", 4,    {1: 9, 16: 9, 11: 3},               5, 3, 3),
+        ("W22", "Ensure quizzes created on Desktop appear seamlessly on Mobile Web", 5,   {15: 9, 11: 3, 13: 3, 17: 3},        5, 4, 1),
+        # --- Proctor & Coordinator Requests (W23–W27) ---
+        ("W23", "Detect browser tab switches and window focus losses automatically", 5,   {9: 9, 10: 3, 14: 3, 19: 9},        5, 1, 4),
+        ("W24", "Flag high-violation attempts automatically for faculty review", 4,         {9: 9, 14: 9, 19: 3},               5, 1, 3),
+        ("W25", "Assign unique role-prefixed STU/TCH/ADM IDs to every registered user", 5,{2: 9, 1: 9, 13: 3, 19: 3},         5, 1, 2),
+        ("W26", "Prevent students from opening Examiner Studio or Admin Console", 5,      {1: 9, 2: 3, 16: 9, 19: 3},         5, 2, 4),
+        ("W27", "Prevent premature quiz entry before scheduled Go-Live timestamp", 4,     {6: 9, 4: 3, 9: 3},                 5, 2, 3),
+        # --- System Administrator, HOD & QA Auditor Requests (W28–W36) ---
+        ("W28", "Restrict Firebase Cloud Sync settings exclusively to Administrators", 5,  {16: 9, 1: 9, 15: 3, 19: 3},        5, 2, 3),
+        ("W29", "Monitor global KPIs, active quizzes, pass rates & proctor alerts", 4,    {14: 9, 1: 3, 18: 3, 20: 3},        5, 2, 2),
+        ("W30", "Filter user roster quickly by role, ID prefix, or candidate name", 4,    {2: 9, 1: 3, 3: 3, 14: 3},          5, 2, 1),
+        ("W31", "Protect local SQLite databases via ACID transactions & snapshots", 5,    {17: 9, 7: 3, 19: 3, 20: 3},        5, 3, 2),
+        ("W32", "Maintain forensic Audit Logs (Txn ID, User, Time, Old/New, Reason)", 5, {19: 9, 1: 3, 17: 3, 20: 3},        5, 2, 2),
+        ("W33", "Sync all 5 data collections across devices without overwriting updates", 5,{15: 9, 17: 3, 19: 3},              5, 4, 1),
+        ("W34", "Verify core grading, auth, and Poka-Yoke behavior via automated tests", 5,{20: 9, 8: 3, 11: 9, 17: 3},        5, 3, 1),
+        ("W35", "Isolate vital defect drivers via Pareto 80/20 & Fishbone analytics", 4,  {20: 9, 9: 3, 19: 3},               5, 1, 1),
+        ("W36", "Verify low Firebase sync latency and zero-cost static GitHub hosting", 4, {15: 9, 10: 3, 16: 3, 20: 3},        5, 4, 1),
     ]
 
     rel_styles = {
@@ -976,10 +1046,14 @@ def build_hoq_workbook(out_path):
         1: (AMBER_BG, AMBER_FG),
     }
 
-    for idx, (wid, wtext, imp, rels, qs_b, gf_b, pp_b) in enumerate(whats, start=15):
-        ws.row_dimensions[idx].height = 28
+    start_r = 27
+    end_r = start_r + len(whats) - 1  # 62
+    tot_r = end_r + 1                 # 63
+
+    for idx, (wid, wtext, imp, rel_map, qs_b, gf_b, pp_b) in enumerate(whats, start=start_r):
+        ws.row_dimensions[idx].height = 24
         row_bg = WHITE if idx % 2 == 1 else ZEBRA_LIGHT
-        row_fixed = [wid, wtext, imp, f"=C{idx}/$C$25"]
+        row_fixed = [wid, wtext, imp, f"=C{idx}/$C${tot_r}"]
         for col_i, val in enumerate(row_fixed, 1):
             c = ws.cell(row=idx, column=col_i, value=val)
             c.border = GRID_BORDER
@@ -989,153 +1063,162 @@ def build_hoq_workbook(out_path):
             if col_i == 4:
                 c.number_format = "0.0%"
 
-        for j, rval in enumerate(rels):
-            c = ws.cell(row=idx, column=5 + j, value=rval)
+        for j in range(1, 21):
+            rval = rel_map.get(j)
+            c = ws.cell(row=idx, column=4 + j, value=rval)
             c.border = GRID_BORDER
             c.alignment = Alignment(horizontal="center", vertical="center")
             if rval in rel_styles:
                 bg, fg = rel_styles[rval]
                 c.fill = PatternFill("solid", fgColor=bg)
-                c.font = Font(name="Calibri", size=10, bold=True, color=fg)
+                c.font = Font(name="Calibri", size=9.5, bold=True, color=fg)
             else:
                 c.fill = PatternFill("solid", fgColor=row_bg)
 
         for b_off, bval in enumerate([qs_b, gf_b, pp_b]):
-            cb = ws.cell(row=idx, column=13 + b_off, value=bval)
+            cb = ws.cell(row=idx, column=25 + b_off, value=bval)
             cb.border = GRID_BORDER
             cb.alignment = Alignment(horizontal="center", vertical="center")
-            cb.font = Font(name="Calibri", size=10, bold=(b_off == 0), color=GREEN_FG if b_off == 0 else NAVY_DARK)
+            cb.font = Font(name="Calibri", size=9.5, bold=(b_off == 0), color=GREEN_FG if b_off == 0 else NAVY_DARK)
             cb.fill = PatternFill("solid", fgColor=GREEN_BG if b_off == 0 else row_bg)
 
-    # Row 25: Totals / Avg Benchmark
-    ws.row_dimensions[25].height = 24
-    for col_i in range(1, 16):
-        c = ws.cell(row=25, column=col_i)
+    # Row 63: Totals / Avg Benchmark
+    ws.row_dimensions[tot_r].height = 24
+    for col_i in range(1, 28):
+        c = ws.cell(row=tot_r, column=col_i)
         c.fill = PatternFill("solid", fgColor="E2E8F0")
         c.font = Font(name="Calibri", size=9.5, bold=True, color=NAVY_DARK)
         c.border = HEADER_BORDER
         c.alignment = Alignment(horizontal="center", vertical="center")
-    ws.cell(row=25, column=2, value="TOTAL CUSTOMER WEIGHT / AVG BENCHMARK").alignment = Alignment(horizontal="right", vertical="center")
-    ws.cell(row=25, column=3, value="=SUM(C15:C24)")
-    c25d = ws.cell(row=25, column=4, value="=SUM(D15:D24)")
-    c25d.number_format = "0.0%"
-    for b_col in ("M", "N", "O"):
-        cb = ws[f"{b_col}25"]
-        cb.value = f"=ROUND(AVERAGE({b_col}15:{b_col}24),2)"
+    ws.cell(row=tot_r, column=2, value=f"TOTAL CUSTOMER WEIGHT ({len(whats)} REQUESTS) / AVG BENCHMARK").alignment = Alignment(horizontal="right", vertical="center")
+    ws.cell(row=tot_r, column=3, value=f"=SUM(C{start_r}:C{end_r})")
+    cd_tot = ws.cell(row=tot_r, column=4, value=f"=SUM(D{start_r}:D{end_r})")
+    cd_tot.number_format = "0.0%"
+    for b_col in ("Y", "Z", "AA"):
+        cb = ws[f"{b_col}{tot_r}"]
+        cb.value = f"=ROUND(AVERAGE({b_col}{start_r}:{b_col}{end_r}),2)"
 
-    # Row 26: Raw Technical Importance (=SUMPRODUCT)
-    # Row 27: Relative Technical Weight %
-    # Row 28: Priority Rank
-    # Row 29: Engineering Target
-    # Row 30: Achieved Status
+    # Bottom Technical Calculation Rows (64..68)
+    raw_r, rel_r, rank_r, tgt_r, obs_r = 64, 65, 66, 67, 68
     calc_rows = [
-        (26, "TECHNICAL IMPORTANCE SCORE (SUMPRODUCT)", "0"),
-        (27, "RELATIVE TECHNICAL IMPORTANCE %", "0.0%"),
-        (28, "PRIORITY RANK (1 = HIGHEST)", "0"),
-        (29, "ENGINEERING TARGET SPECIFICATION", None),
-        (30, "ACHIEVED RESULT (v4.13 LIVE)", None),
+        (raw_r, "TECHNICAL IMPORTANCE SCORE (SUMPRODUCT)", "0"),
+        (rel_r, "RELATIVE TECHNICAL IMPORTANCE %", "0.0%"),
+        (rank_r, "PRIORITY RANK (1 = HIGHEST)", "0"),
+        (tgt_r, "ENGINEERING TARGET SPECIFICATION", None),
+        (obs_r, "OBSERVED STATUS (v4.13 LIVE)", None),
     ]
     for r_num, r_lbl, num_fmt in calc_rows:
-        ws.row_dimensions[r_num].height = 26 if r_num < 29 else 34
+        ws.row_dimensions[r_num].height = 24 if r_num < tgt_r else 34
         ws.merge_cells(start_row=r_num, start_column=1, end_row=r_num, end_column=4)
         lc = ws.cell(row=r_num, column=1, value=r_lbl)
-        lc.font = Font(name="Calibri", size=9.5, bold=True, color=WHITE if r_num == 28 else NAVY_DARK)
-        lc.fill = PatternFill("solid", fgColor=NAVY_MED if r_num == 28 else "CBD5E1")
+        lc.font = Font(name="Calibri", size=9.5, bold=True, color=WHITE if r_num == rank_r else NAVY_DARK)
+        lc.fill = PatternFill("solid", fgColor=NAVY_MED if r_num == rank_r else "CBD5E1")
         lc.alignment = Alignment(horizontal="right", vertical="center")
         lc.border = HEADER_BORDER
 
-        for j in range(8):
+        for j in range(20):
             col_let = get_column_letter(5 + j)
             cell = ws.cell(row=r_num, column=5 + j)
             cell.border = GRID_BORDER
             cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            if r_num == 26:
-                cell.value = f"=SUMPRODUCT($C$15:$C$24,{col_let}15:{col_let}24)"
+            if r_num == raw_r:
+                cell.value = f"=SUMPRODUCT($C${start_r}:$C${end_r},{col_let}{start_r}:{col_let}{end_r})"
                 cell.fill = PatternFill("solid", fgColor=BLUE_BG)
                 cell.font = Font(name="Calibri", size=10, bold=True, color=BLUE_FG)
-            elif r_num == 27:
-                cell.value = f"={col_let}26/SUM($E$26:$L$26)"
+            elif r_num == rel_r:
+                cell.value = f"={col_let}{raw_r}/SUM($E${raw_r}:$X${raw_r})"
                 cell.number_format = num_fmt
                 cell.fill = PatternFill("solid", fgColor="F8FAFC")
                 cell.font = Font(name="Calibri", size=9.5, bold=True, color=NAVY_DARK)
-            elif r_num == 28:
-                cell.value = f"=RANK({col_let}26,$E$26:$L$26,0)"
+            elif r_num == rank_r:
+                cell.value = f"=RANK({col_let}{raw_r},$E${raw_r}:$X${raw_r},0)"
                 cell.fill = PatternFill("solid", fgColor=NAVY_MED)
                 cell.font = Font(name="Calibri", size=10.5, bold=True, color=WHITE)
-            elif r_num == 29:
+            elif r_num == tgt_r:
                 cell.value = hows[j][3]
                 cell.fill = PatternFill("solid", fgColor=WHITE)
                 cell.font = Font(name="Calibri", size=8.5, color=NAVY_DARK)
-            elif r_num == 30:
+            elif r_num == obs_r:
                 cell.value = hows[j][4]
                 cell.fill = PatternFill("solid", fgColor=GREEN_BG)
                 cell.font = Font(name="Calibri", size=8.5, bold=True, color=GREEN_FG)
 
-    hoq_widths = [7, 42, 7, 8, 15, 15, 15, 15, 15, 15, 15, 15, 10, 9, 9]
-    for i, w in enumerate(hoq_widths, 1):
-        ws.column_dimensions[get_column_letter(i)].width = w
+    # --- Same-Sheet Ranked Summary Table (Rows 70..92) + Chart at I70 ---
+    ws.row_dimensions[69].height = 12
+    ws.merge_cells("A70:G70")
+    sec_hdr = ws.cell(row=70, column=1, value="SAME-SHEET SUMMARY: ALL 20 ENGINEERING PRIORITIES (FORMULA-LINKED ABOVE)")
+    sec_hdr.font = Font(name="Calibri", size=11, bold=True, color=NAVY_MED)
+    ws.row_dimensions[70].height = 24
 
-    # --- Sheet 2: HOQ Priorities & Benchmark ---
-    ws2 = wb.create_sheet("HOQ Priorities & Benchmark")
-    ws2.views.sheetView[0].showGridLines = True
-    style_banner(
-        ws2, 6,
-        "HOQ Technical Engineering Priorities & Competitive Benchmark Summary",
-        "All values formula-linked directly to 'House of Quality (HOQ)'"
-    )
-    style_header_row(ws2, 4, ["HOW ID", "Technical Mechanism", "Raw Importance Score", "Relative Weight %", "Priority Rank", "Achieved Result (v4.13)"])
-    ws2.freeze_panes = "A5"
+    sum_hdrs = ["HOW ID", "Technical Engineering Mechanism", "Dir", "Importance Score", "Rel. Weight %", "Priority Rank", "Observed Status (v4.13 Live)"]
+    ws.row_dimensions[71].height = 26
+    for idx_h, h_txt in enumerate(sum_hdrs, 1):
+        ch = ws.cell(row=71, column=idx_h, value=h_txt)
+        ch.font = Font(name="Calibri", size=9.5, bold=True, color=WHITE)
+        ch.fill = PatternFill("solid", fgColor=NAVY_MED)
+        ch.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ch.border = HEADER_BORDER
 
-    for j in range(8):
-        r = 5 + j
+    for j in range(20):
+        r = 72 + j
         col_let = get_column_letter(5 + j)
-        ws2.row_dimensions[r].height = 24
-        row_bg = WHITE if r % 2 == 1 else ZEBRA_LIGHT
+        ws.row_dimensions[r].height = 22
+        row_bg = WHITE if r % 2 == 0 else ZEBRA_LIGHT
         vals = [
             hows[j][0],
             hows[j][1].replace("\n", " "),
-            f"='House of Quality (HOQ)'!{col_let}26",
-            f"='House of Quality (HOQ)'!{col_let}27",
-            f"='House of Quality (HOQ)'!{col_let}28",
-            f"='House of Quality (HOQ)'!{col_let}30",
+            hows[j][2],
+            f"={col_let}{raw_r}",
+            f"={col_let}{rel_r}",
+            f"={col_let}{rank_r}",
+            f"={col_let}{obs_r}",
         ]
         for col_i, val in enumerate(vals, 1):
-            c = ws2.cell(row=r, column=col_i, value=val)
+            c = ws.cell(row=r, column=col_i, value=val)
             c.border = GRID_BORDER
             c.fill = PatternFill("solid", fgColor=row_bg)
-            c.font = Font(name="Calibri", size=10, color=NAVY_DARK, bold=(col_i in (1, 3, 5)))
-            c.alignment = Alignment(horizontal="center" if col_i in (1, 3, 4, 5) else "left", vertical="center")
-            if col_i == 4:
+            c.font = Font(name="Calibri", size=9.5, color=NAVY_DARK, bold=(col_i in (1, 4, 6)))
+            c.alignment = Alignment(horizontal="center" if col_i in (1, 3, 4, 5, 6) else "left", vertical="center")
+            if col_i == 5:
                 c.number_format = "0.0%"
 
-    ws2.row_dimensions[13].height = 24
-    for col_i, val in [(1, "TOTAL"), (2, "All 8 Technical Mechanisms"), (3, "=SUM(C5:C12)"), (4, "=SUM(D5:D12)")]:
-        c = ws2.cell(row=13, column=col_i, value=val)
+    ws.row_dimensions[92].height = 24
+    for col_i, val in [(1, "TOTAL"), (2, "All 20 Technical Engineering Requirements"), (4, "=SUM(D72:D91)"), (5, "=SUM(E72:E91)")]:
+        c = ws.cell(row=92, column=col_i, value=val)
         c.fill = PatternFill("solid", fgColor="E2E8F0")
         c.font = Font(name="Calibri", size=10, bold=True, color=NAVY_DARK)
         c.border = HEADER_BORDER
-        if col_i == 4:
+        c.alignment = Alignment(horizontal="center" if col_i in (1, 4, 5) else "left", vertical="center")
+        if col_i == 5:
             c.number_format = "0.0%"
 
-    for i, w in enumerate([10, 34, 20, 18, 14, 30], 1):
-        ws2.column_dimensions[get_column_letter(i)].width = w
+    hoq_widths = [7, 46, 7, 8, *([14] * 20), 10, 9, 9]
+    for i, w in enumerate(hoq_widths, 1):
+        ws.column_dimensions[get_column_letter(i)].width = w
 
     chart = BarChart()
     chart.type = "col"
-    chart.title = "Technical Requirements Importance Score (HOQ)"
+    chart.title = "Technical Requirements Importance Score (36 WHATs × 20 HOWs)"
     chart.y_axis.title = "Importance Score (SUMPRODUCT)"
-    chart.x_axis.title = "Technical Mechanism"
-    data = Reference(ws2, min_col=3, min_row=4, max_row=12)
-    cats = Reference(ws2, min_col=2, min_row=5, max_row=12)
+    chart.x_axis.title = "Technical Requirement (HOW-01 to HOW-20)"
+    data = Reference(ws, min_col=4, min_row=71, max_row=91)
+    cats = Reference(ws, min_col=1, min_row=72, max_row=91)
     chart.add_data(data, titles_from_data=True)
     chart.set_categories(cats)
     chart.legend = None
-    chart.width = 18
-    chart.height = 9
-    ws2.add_chart(chart, "A15")
+    chart.width = 28
+    chart.height = 12
+    ws.add_chart(chart, "I70")
 
-    wb.save(out_path)
-    print(f"Saved: {out_path}")
+    try:
+        wb.save(out_path)
+        print(f"Saved: {out_path}")
+        return out_path
+    except PermissionError:
+        alt_path = out_path.replace(".xlsx", "_Updated.xlsx")
+        wb.save(alt_path)
+        print(f"Primary file locked by open Excel; saved to: {alt_path}")
+        return alt_path
 
 
 if __name__ == "__main__":
