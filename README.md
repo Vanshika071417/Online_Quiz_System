@@ -272,8 +272,8 @@ Online_Quiz_System/
 │   ├── SRS.md                    # Software Requirements Specification (CO1)
 │   ├── SIPOC_AND_CTQ.md          # SIPOC Process Map & Critical-to-Quality Tree (CO2)
 │   ├── FMEA_MATRIX.md            # Failure Mode & Effects Analysis Summary (CO2)
-│   ├── Stakeholder_Analysis.xlsx # Review 3 & 4 Stakeholder Register & Quadrant Chart
-│   ├── FMEA_Risk_Analysis.xlsx   # Review 3 & 4 Module-Process FMEA w/ RPN Formulas
+│   ├── Stakeholder_Analysis.xlsx # Review 3 & 4 Combined 38-Row Stakeholder (w/ HOWs) + FMEA Workbook
+│   ├── FMEA_Risk_Analysis.xlsx   # Standalone Single-Sheet Module-Process FMEA w/ RPN Formulas
 │   ├── House_of_Quality_HOQ.xlsx # Review 3 & 4 Single-Sheet 36×20 HOQ Matrix & Chart
 │   ├── PDCA_CYCLE.md             # Plan-Do-Check-Act Continuous Improvement Log (CO3)
 │   ├── USER_MANUAL.md            # Step-by-Step User Manual for all 3 roles (CO3)
@@ -349,8 +349,8 @@ python tqm_sqc_tools.py
 ### 4. Review 3 & 4 TQM Deliverables
 * **Formal Project Report:** [`QuizSphere_TQM_Project_Report.docx`](./QuizSphere_TQM_Project_Report.docx) — Formatted per the Amrapali Institute BBAT104 Word template (unnumbered Cover/Title pages with official logo, Roman `[I–VI]` front matter, Arabic `[1–N]` 5-chapter body, References, Abbreviations, Appendices, 5 figures & 10 tables).
 * **Updated 25-Slide Presentation:** [`QuizSphere_Review_Presentation.pptx`](./QuizSphere_Review_Presentation.pptx) — Uses the editorial Warm Cream / Sage Teal theme and includes the complete 12-step workflow, Role-wise process flows (5 roles), Stakeholder-to-SRS Traceability, Attempt Ledger equations, Forensic Audit Log, all v4.13 upgrades, plus Review 3 & 4 Stakeholder, End-to-End FMEA, and HOQ slides.
-* **Stakeholder Excel Sheet:** [`docs/Stakeholder_Analysis.xlsx`](./docs/Stakeholder_Analysis.xlsx) — 11-column **VOC → Process → Module → SRS → DB Entities → Poka-Yoke → TQM KPI** Master Sheet (`17` mapped actor flows, matching the `Online Quiz System-VOC-SRS` structure), plus Stakeholder Register & Power-Interest Quadrant Chart.
-* **Module-Mapped FMEA Excel Sheet:** [`docs/FMEA_Risk_Analysis.xlsx`](./docs/FMEA_Risk_Analysis.xlsx) — Module-by-module failure modes (`M1`–`M9`), Initial vs. Revised RPN formulas, and embedded RPN comparison chart.
+* **Combined Stakeholder + FMEA Excel Workbook:** [`docs/Stakeholder_Analysis.xlsx`](./docs/Stakeholder_Analysis.xlsx) — Contains **Sheet 1 (`Stakeholder VOC-SRS-HOW`)** with **38 stakeholder rows** mapped across Modules `M01`–`M09`, all **20 Technical Requirements (`HOW-01`–`HOW-20`)**, SRS IDs, DB Entities, Poka-Yoke controls, KPIs, `IF` Power-Interest Quadrant formulas, linked FMEA IDs & same-sheet summary chart, plus **Sheet 2 (`FMEA Risk Analysis`)** embedding the complete 14-mode Module FMEA right alongside the stakeholders (`206` total formulas, `0` errors).
+* **Standalone Single-Sheet FMEA Workbook:** [`docs/FMEA_Risk_Analysis.xlsx`](./docs/FMEA_Risk_Analysis.xlsx) — Consolidated single-sheet copy of the Module-Process FMEA (`M1`–`M9`, Initial vs. Revised RPN, Module Summary, RPN Rubric & clustered RPN chart).
 * **House of Quality (HOQ / QFD) Excel Sheet:** [`docs/House_of_Quality_HOQ.xlsx`](./docs/House_of_Quality_HOQ.xlsx) — Consolidated **single-sheet** QFD matrix mapping **36 Customer Requests (`W01`–`W36`) × 20 Technical Requirements (`HOW-01`–`HOW-20`)** with a 20×20 Roof correlation grid, `SUMPRODUCT` importance scores (`183` formulas), same-sheet Ranked Priority Summary, embedded BarChart, and Feature-Coverage Benchmarks (`QuizSphere Pro 5.00/5.00` vs. `Google Forms 2.50/5.00` vs. `Paper Exam 1.97/5.00`).
 
 ---
